@@ -30,6 +30,13 @@ const { data, error, refresh, status } = await useAsyncData('admin-users', async
   return data
 }, { watch: [page, search] })
 
+// Deleting the last user of the last page leaves that page empty: go back to the one before.
+watch(data, (value) => {
+  const last = Math.max(1, Math.ceil((value?.total ?? 0) / PAGE_SIZE))
+  if (page.value > last)
+    page.value = last
+})
+
 type AdminUser = NonNullable<typeof data.value>['users'][number]
 
 const columns: TableColumn<AdminUser>[] = [
