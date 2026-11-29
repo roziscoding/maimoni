@@ -152,9 +152,12 @@ function actions(user: AdminUser): DropdownMenuItem[][] {
       <div class="mx-auto w-full max-w-4xl space-y-4 py-4">
         <UInput v-model="search" icon="i-lucide-search" placeholder="Buscar por e-mail" class="w-full sm:max-w-xs" />
 
-        <p v-if="error" class="text-sm text-error">
-          Não foi possível carregar os usuários: {{ errorMessage(error) }}
-        </p>
+        <div v-if="error" class="flex flex-wrap items-center gap-3">
+          <p class="text-sm text-error">
+            Não foi possível carregar os usuários: {{ errorMessage(error) }}
+          </p>
+          <UButton label="Tentar de novo" icon="i-lucide-refresh-cw" color="neutral" variant="outline" size="sm" :loading="status === 'pending'" @click="refresh()" />
+        </div>
 
         <UTable v-else :data="data?.users ?? []" :columns="columns" :loading="status === 'pending'" class="rounded-xl border border-default">
           <template #name-cell="{ row }">
