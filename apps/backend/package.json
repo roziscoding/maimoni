@@ -16,17 +16,21 @@
     "@loglayer/transport-pino": "3.3.0",
     "@loglayer/transport-pretty-terminal": "6.3.0",
     "@maimoni/shared": "workspace:*",
+    "@react-email/components": "1.0.12",
     "better-auth": "1.7.14",
     "drizzle-orm": "0.45.3",
     "hono": "4.13.12",
     "loglayer": "9.4.0",
     "pino": "10.4.0",
+    "react": "19.3.1",
+    "resend": "6.41.0",
     "serialize-error": "13.0.2",
     "zod": "4.6.5"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",
     "@types/bun": "1.4.2",
+    "@types/react": "19.3.3",
     "drizzle-kit": "0.31.11",
     "postgres": "^4.1.1",
     "typescript": "^5.9"

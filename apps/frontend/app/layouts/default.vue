@@ -52,7 +52,7 @@ const todayItems = computed<NavigationMenuItem[]>(() => {
 
 const displayName = computed(() => user.value?.name || user.value?.email || '')
 
-/** The menu behind the user button: who is signed in, the pages that aren't months, and sign out. */
+/** The menu behind the user button: who is signed in, the pages that aren't months (user management for admins), and sign out. */
 const userItems = computed<DropdownMenuItem[][]>(() => [
   [{
     type: 'label',
@@ -63,6 +63,7 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
   [
     { label: 'Template', icon: 'i-lucide-layout-template', to: '/template' },
     { label: 'Configurações', icon: 'i-lucide-settings-2', to: '/settings' },
+    ...(isAdmin(user.value) ? [{ label: 'Usuários', icon: 'i-lucide-shield-user', to: '/admin/users' }] : []),
     { label: 'Sair', icon: 'i-lucide-log-out', color: 'error', onSelect: leave },
   ],
 ])

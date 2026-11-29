@@ -22,4 +22,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo(ONBOARDING_PATH)
   if (current.user.onboarded && to.path === ONBOARDING_PATH)
     return navigateTo('/')
+  // The backend refuses the admin endpoints anyway; this keeps other users off a page that can't load.
+  if (to.path.startsWith('/admin') && !isAdmin(current.user))
+    return navigateTo('/')
 })

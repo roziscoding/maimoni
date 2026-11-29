@@ -50,3 +50,11 @@ trap 'rm -f "$tmp"' EXIT
 mv "$tmp" "$out"
 trap - EXIT
 echo "wrote $out"
+
+# The env file is only read when the container is created, and Compose Watch can't pick it up
+# (.dockerignore leaves it out, and watch follows .dockerignore). So a running dev backend is
+# recreated here. `--build` gives the new container the current code: watch syncs edits into the
+# container it started, not into the image.
+if docker compose -f compose.dev.yaml ps --status running --quiet backend 2>/dev/null | grep -q .; then
+  docker compose -f compose.dev.yaml up --detach --build backend
+fi

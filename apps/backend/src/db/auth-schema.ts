@@ -18,6 +18,12 @@ export const user = pgTable('user', {
   image: text('image'),
   /** Whether the user went through the first-run setup, or skipped it. */
   onboarded: boolean('onboarded').notNull().default(false),
+  /** Comma-separated roles from the admin plugin; only `admin` can manage users. */
+  role: text('role').notNull().default('user'),
+  banned: boolean('banned').notNull().default(false),
+  banReason: text('ban_reason'),
+  /** When a temporary ban ends; `null` for a permanent one. */
+  banExpires: timestamp('ban_expires', { withTimezone: true }),
   ...timestamps,
 })
 
@@ -28,6 +34,8 @@ export const session = pgTable('session', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   ipAddress: text('ip_address'),
   userAgent: text('user_agent'),
+  /** Admin plugin field for impersonation sessions, which no role is allowed to start. */
+  impersonatedBy: uuid('impersonated_by').references(() => user.id, { onDelete: 'set null' }),
   ...timestamps,
 }, table => [index('session_user_id').on(table.userId)])
 

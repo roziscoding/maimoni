@@ -4,8 +4,6 @@ import { z } from 'zod'
 
 definePageMeta({ layout: false })
 
-useHead({ title: 'Nova senha · maimoni' })
-
 const route = useRoute()
 const toast = useToast()
 const { resetPassword } = useAuth()
@@ -13,9 +11,35 @@ const { resetPassword } = useAuth()
 /** The emailed link lands here with `?token=`, or with `?error=` when the token is invalid or expired. */
 const token = computed(() => typeof route.query.token === 'string' && !route.query.error ? route.query.token : null)
 
-const fields: AuthFormField[] = [
-  { name: 'password', type: 'password', label: 'Nova senha', autocomplete: 'new-password', autofocus: true, required: true },
-]
+/**
+ * `?welcome=1` comes from the welcome email of a user an admin created without a password: the
+ * same reset, for their first password. It only changes the wording.
+ */
+const welcome = computed(() => route.query.welcome === '1')
+
+const copy = computed(() => welcome.value
+  ? {
+      title: 'Boas-vindas ao maimoni',
+      description: 'Escolha a senha que você vai usar para entrar.',
+      label: 'Senha',
+      submit: 'Criar senha',
+      done: { title: 'Senha criada', description: 'Entre com o seu e-mail e a senha que você escolheu.' },
+      expired: 'O link do e-mail de boas-vindas vale por 1 hora. Peça um novo com o seu e-mail para escolher a senha.',
+    }
+  : {
+      title: 'Nova senha',
+      description: 'Escolha a senha que você vai usar para entrar.',
+      label: 'Nova senha',
+      submit: 'Salvar senha',
+      done: { title: 'Senha alterada', description: 'Entre com a nova senha.' },
+      expired: 'Peça um novo link para redefinir a senha.',
+    })
+
+useHead({ title: () => `${copy.value.title} · maimoni` })
+
+const fields = computed<AuthFormField[]>(() => [
+  { name: 'password', type: 'password', label: copy.value.label, autocomplete: 'new-password', autofocus: true, required: true },
+])
 
 // Better Auth's default limits.
 const schema = z.object({
@@ -34,7 +58,7 @@ async function submit(event: FormSubmitEvent<NewPassword>) {
   try {
     failure.value = await resetPassword(token.value, event.data.password)
     if (!failure.value) {
-      toast.add({ title: 'Senha alterada', description: 'Entre com a nova senha.', color: 'success', icon: 'i-lucide-check' })
+      toast.add({ ...copy.value.done, color: 'success', icon: 'i-lucide-check' })
       await navigateTo('/login')
     }
   }
@@ -54,9 +78,9 @@ async function submit(event: FormSubmitEvent<NewPassword>) {
         v-if="token"
         :schema="schema"
         :fields="fields"
-        title="Nova senha"
-        description="Escolha a senha que você vai usar para entrar."
-        :submit="{ label: 'Salvar senha' }"
+        :title="copy.title"
+        :description="copy.description"
+        :submit="{ label: copy.submit }"
         :loading="loading"
         @submit="submit"
       >
@@ -71,7 +95,7 @@ async function submit(event: FormSubmitEvent<NewPassword>) {
           Link inválido ou expirado
         </h1>
         <p class="text-sm text-muted">
-          Peça um novo link para redefinir a senha.
+          {{ copy.expired }}
         </p>
         <UButton to="/forgot-password" label="Pedir novo link" block />
       </div>
