@@ -20,7 +20,7 @@ x-backend-image: &backend-image
 
 services:
   # Gives each service a hostname on port 80 of localhost (TRAEFIK_PORT changes the port):
-  # app.maimoni.localhost, api.maimoni.localhost and studio.maimoni.localhost. Browsers resolve
+  # app.maimoni.localhost, api.maimoni.localhost, studio.maimoni.localhost and mail.maimoni.localhost. Browsers resolve
   # *.localhost to this machine on their own. It is the only way into the apps: their ports aren't
   # published. The Android emulator reaches the backend on http://10.0.2.2, its address for this
   # machine. The routes are in the `traefik-routes` config below, so Traefik doesn't need the
@@ -84,6 +84,12 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # Catches the backend's email: it answers Resend's API and shows every message on
+  # mail.maimoni.localhost. Nothing is delivered, and a restart empties the inbox.
+  mail:
+    image: maildotnull/maildotnull:0.1.10
+    restart: unless-stopped
+
   migrate:
     <<: *backend-image
     command: [bun, run, db:migrate]
@@ -108,6 +114,9 @@ services:
       BETTER_AUTH_URL: http://app.maimoni.localhost:${TRAEFIK_PORT:-80}
       # Serves DELETE /api/data, as mise.toml does for the backend run on the host.
       FLAG_ENABLE_PURGE: 'true'
+      # Email goes to the `mail` catcher, never to Resend: this key wins over the real one in the env file.
+      RESEND_BASE_URL: http://mail:8025
+      RESEND_API_KEY: re_dev
       # Not secret, and unused until the matching keys are in the env file.
       RESEND_FROM: maimoni <maimoni@roz.ninja>
       APPLE_CLIENT_ID: ninja.roz.maimoni.web
@@ -120,12 +129,17 @@ services:
           initial_sync: true
           ignore:
             - node_modules/
+            - .env
         - action: sync
           path: ./packages/shared
           target: /app/packages/shared
           initial_sync: true
           ignore:
             - node_modules/
+        # The env file is only read when the container is created, so a change (`mise run envs`)
+        # recreates it. The image doesn't change: .dockerignore leaves .env out.
+        - action: rebuild
+          path: ./apps/backend/.env
         - action: rebuild
           path: ./bun.lock
         - action: rebuild
@@ -139,6 +153,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mail:
+        condition: service_started
     restart: unless-stopped
 
   frontend:
@@ -197,6 +213,9 @@ configs:
           studio:
             rule: Host(`studio.maimoni.localhost`)
             service: studio
+          mail:
+            rule: Host(`mail.maimoni.localhost`)
+            service: mail
         services:
           app:
             loadBalancer:
@@ -210,6 +229,10 @@ configs:
             loadBalancer:
               servers:
                 - url: http://drizzle-gateway:4983
+          mail:
+            loadBalancer:
+              servers:
+                - url: http://mail:8025
   drizzle-gateway-store:
     content: |
       {
