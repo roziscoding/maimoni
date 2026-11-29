@@ -33,7 +33,7 @@ export function createMailService({ apiKey, from }: MailServiceOptions = {}): Ma
         return
       }
       try {
-        const { error } = await resend.emails.send({ from: from || DEFAULT_FROM, to: [to], subject, text, html })
+        const { error } = await resend.emails.send({ from: from || DEFAULT_FROM, to: [to], subject, text, html }, { signal: AbortSignal.timeout(10_000) })
         if (error)
           throw new Error(`${error.name}: ${error.message}`)
       }
