@@ -275,10 +275,22 @@ describe('admin', () => {
     expect((await as(null)('POST', '/auth/sign-in/email', { email: 'member@example.com', password: testPassword })).status).toBe(401)
   })
 
-  test('an admin can\'t change roles or passwords', async () => {
+  test('an admin gives and takes the admin role', async () => {
+    const { app, auth, as, request } = await adminSetup()
+    const member = as(await signIn(app, auth, 'member@example.com'))
+    const { id } = (await member('GET', '/auth/get-session')).body.user
+    const promoted = await request('POST', '/auth/admin/set-role', { userId: id, role: 'admin' })
+    expect(promoted.status).toBe(200)
+    expect(promoted.body.user.role).toBe('admin')
+    expect((await member('GET', '/auth/admin/list-users')).status).toBe(200)
+    expect((await request('POST', '/auth/admin/set-role', { userId: id, role: 'user' })).status).toBe(200)
+    expect((await member('GET', '/auth/admin/list-users')).status).toBe(403)
+    expect((await request('POST', '/auth/admin/set-role', { userId: id, role: 'owner' })).status).toBe(400)
+  })
+
+  test('an admin can\'t change passwords', async () => {
     const { auth, request } = await adminSetup()
     const member = await createTestUser(auth, 'member@example.com')
-    expect((await request('POST', '/auth/admin/set-role', { userId: member.id, role: 'admin' })).status).toBe(403)
     expect((await request('POST', '/auth/admin/set-user-password', { userId: member.id, newPassword: 'another long password' })).status).toBe(403)
   })
 })

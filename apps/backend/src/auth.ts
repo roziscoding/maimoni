@@ -54,12 +54,12 @@ const ac = createAccessControl(defaultStatements)
 
 /**
  * Roles of the admin plugin. `admin` gets only the basic user management the web offers (list,
- * create, ban, delete): no passwords, role changes, impersonation or session handling. Password
+ * create, ban, delete, change role): no passwords, impersonation or session handling. Password
  * resets go through the emailed link, like a user asking for one.
  * Everyone else is `user`, with no admin permission.
  */
 const roles = {
-  admin: ac.newRole({ user: ['list', 'create', 'ban', 'delete'], session: [] }),
+  admin: ac.newRole({ user: ['list', 'create', 'ban', 'delete', 'set-role'], session: [] }),
   user: ac.newRole({ user: [], session: [] }),
 }
 
@@ -152,7 +152,7 @@ export function createAuth({ db, baseURL, secret, trustedOrigins, mail, env = pr
       }),
       // Lets the mobile app send `Authorization: Bearer <token>` instead of cookies.
       bearer(),
-      // Users get the `admin` role by hand, in the `user` table.
+      // The first admin gets the role by hand, in the `user` table; admins give it to others on the web.
       admin({ ac, roles, defaultRole: 'user', adminRoles: ['admin'], bannedUserMessage: 'Sua conta foi bloqueada.' }),
     ],
     telemetry: { enabled: false },
