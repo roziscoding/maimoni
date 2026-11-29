@@ -75,19 +75,23 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
 
 - **Layout:** Bun workspaces with `apps/frontend`, `apps/backend` and `packages/shared` (Zod 4 schemas, API types, calculations). The shared package is consumed as TypeScript source; no build step.
 - **Backend:** Hono on `Bun.serve`, Drizzle ORM with the `bun-sql` driver (Bun's native Postgres client, no `pg`/`postgres.js`), validation with `@hono/zod-validator`.
+- **Emails:** React Email components in `apps/backend/src/emails`, rendered to HTML and plain text together and sent through Resend's SDK. `MailLayout` (`layout.tsx`) is every email's frame in the web app's dark theme: the wordmark, a card with the heading, the paragraphs and an optional action button, and small print under it. A new email is a function in `emails/index.tsx` that wraps its content in `MailLayout`.
 - **Money and rate columns:**
   - Money is `numeric(14,2)`, rates `numeric(12,6)`, fees `numeric(6,5)`, all read as JS numbers through Drizzle's numeric `mode: 'number'`.
   - Values are rounded to cents at the edges. Personal-budget sums are well within double precision.
 - **Frontend:** Nuxt 4 as a client-rendered SPA (`ssr: false`; Vite's dev SSR failed to load zod from the shared package under Bun), Nuxt UI 4, with your `main.css` and `app.config.ts` verbatim. The browser only talks to Nuxt; a Nitro catch-all (`server/api/[...path].ts`) proxies `/api/**` to `NUXT_API_BASE`, so there's no CORS and the backend doesn't need to be public.
 - **Auth:** Better Auth in the backend (`apps/backend/src/auth.ts`), mounted at `/api/auth`. Pages still send `noindex`.
   - Sign in with email and password, Google, Apple or a passkey. Google and Apple are enabled only when their credentials are set.
-  - Sign up is disabled everywhere unless `AUTH_SIGNUP_ENABLED` is `true`, which opens it for email, Google and Apple with no allowlist. With it off, users are inserted by hand, with `email_verified` set so Google and Apple sign in link to the user with the same email. Store the email in lowercase, since Better Auth looks it up that way:
+  - Sign up is disabled everywhere unless `AUTH_SIGNUP_ENABLED` is `true`, which opens it for email, Google and Apple with no allowlist. With it off, an admin creates users on the web's **Usuários** page. It either sets the password there (for test accounts, such as App Review's) or creates the user without one and emails the reset link to choose it. `email_verified` is checked by default, so Google and Apple sign in link to the user with the same email.
+  - User management is Better Auth's `admin` plugin, at `/api/auth/admin/*`. Only the `admin` role has permissions, and only to list, create, ban and delete: no passwords, role changes, impersonation or session handling. To reset a password, the page sends the user the same emailed link as `POST /api/password-reset`. Everyone else gets the `user` role, with none. Banning ends every session of the user and blocks sign in until unbanned.
+  - The first admin is set by hand. Users can also still be inserted by hand; store the email in lowercase, since Better Auth looks it up that way:
 
     ```sql
+    UPDATE "user" SET role = 'admin' WHERE email = 'me@example.com';
     INSERT INTO "user" (name, email, email_verified) VALUES ('Name', 'me@example.com', true);
     ```
 
-  - Password reset: `POST /api/password-reset` always answers 204, so it can't be used to find out which emails have an account. It wraps Better Auth's `request-password-reset`, which answers 200 with a body. The email is sent through Resend's HTTP API (`apps/backend/src/services/mail.ts`) after the response: the endpoint answers before Better Auth looks the email up, so the response takes the same time either way. Resetting a password signs out every session of that user.
+  - Password reset: `POST /api/password-reset` always answers 204, so it can't be used to find out which emails have an account. It wraps Better Auth's `request-password-reset`, which answers 200 with a body. A user with no way to sign in yet (no password, Google or Apple account: one an admin created without a password) gets a welcome email with the same link instead, which opens the page as `/reset-password?welcome=1` to greet them too. Resetting a password through the link sets `email_verified`, since opening it proves the email is theirs. The email is sent through Resend's SDK (`apps/backend/src/services/mail.ts`) after the response: the endpoint answers before Better Auth looks the email up, so the response takes the same time either way. Resetting a password signs out every session of that user.
   - The web app uses the session cookie through the Nuxt proxy. The mobile app sends `Authorization: Bearer <token>` (Better Auth's `bearer` plugin; the token comes in the `set-auth-token` header of the sign in response).
   - Each sign in is an independent session:
     - Signing out on the web doesn't sign out the mobile app, and the other way around.

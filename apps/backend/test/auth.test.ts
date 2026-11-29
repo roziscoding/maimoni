@@ -1,5 +1,7 @@
 import type { MonthListEntry, SessionEntry, TemplateDetail } from '@maimoni/shared'
 import { describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
+import * as schema from '../src/db/schema'
 import { createTestUser, login, setup, signIn, testPassword } from './setup'
 
 /** Waits for something that happens after a response, such as the password reset email. */
@@ -98,6 +100,7 @@ describe('auth', () => {
     // The email is sent after the response.
     await until(() => mails.length > 0)
     expect(mails.map(mail => mail.to)).toEqual(['owner@example.com'])
+    expect(mails[0]!.subject).toBe('Redefinir sua senha do maimoni')
     expect((await anonymous('POST', '/password-reset', { email: 'not an email' })).status).toBe(400)
   })
 
@@ -196,5 +199,86 @@ describe('auth', () => {
     expect((await request('GET', '/auth/get-session')).body.user.onboarded).toBe(false)
     expect((await request('POST', '/auth/update-user', { onboarded: true })).status).toBe(200)
     expect((await request('GET', '/auth/get-session')).body.user.onboarded).toBe(true)
+  })
+})
+
+describe('admin', () => {
+  /** The test setup's signed in owner, with the `admin` role. */
+  async function adminSetup() {
+    const context = await setup()
+    await context.db.update(schema.user).set({ role: 'admin' }).where(eq(schema.user.email, 'owner@example.com'))
+    return context
+  }
+
+  test('only the admin role can manage users', async () => {
+    const { app, auth, as } = await setup()
+    const member = as(await signIn(app, auth, 'member@example.com'))
+    expect((await member('GET', '/auth/admin/list-users')).status).toBe(403)
+    expect((await member('POST', '/auth/admin/create-user', { email: 'new@example.com', password: testPassword, name: 'New' })).status).toBe(403)
+    expect((await as(null)('GET', '/auth/admin/list-users')).status).toBe(401)
+  })
+
+  test('new users get the user role', async () => {
+    const { request } = await setup()
+    expect((await request('GET', '/auth/get-session')).body.user.role).toBe('user')
+  })
+
+  test('an admin lists and creates users, who can sign in with sign up disabled', async () => {
+    const { request, as } = await adminSetup()
+    const created = await request('POST', '/auth/admin/create-user', { email: 'New@Example.com', password: testPassword, name: 'New', data: { emailVerified: true } })
+    expect(created.status).toBe(200)
+    expect(created.body.user).toMatchObject({ email: 'new@example.com', role: 'user', emailVerified: true })
+    const listed = await request('GET', '/auth/admin/list-users')
+    expect(listed.body.users.map((user: { email: string }) => user.email).sort()).toEqual(['new@example.com', 'owner@example.com'])
+    expect((await as(null)('POST', '/auth/sign-in/email', { email: 'new@example.com', password: testPassword })).status).toBe(200)
+  })
+
+  test('a user created without a password is welcomed and chooses one through the emailed link', async () => {
+    const { app, as, mails, request } = await adminSetup()
+    const anonymous = as(null)
+    expect((await request('POST', '/auth/admin/create-user', { email: 'new@example.com', name: 'Ana Souza' })).status).toBe(200)
+    await anonymous('POST', '/password-reset', { email: 'new@example.com' })
+    await until(() => mails.length > 0)
+    expect(mails[0]!.subject).toBe('Sua conta no maimoni está pronta')
+    expect(mails[0]!.text).toContain('Boas-vindas ao maimoni, Ana')
+    const link = new URL(mails[0]!.text.match(/https?:\S+/)![0])
+    const redirect = await app.request(`${link.pathname}${link.search}`)
+    // The page greets them too.
+    const landing = new URL(redirect.headers.get('location')!, link.origin)
+    expect(landing.pathname).toBe('/reset-password')
+    expect(landing.searchParams.get('welcome')).toBe('1')
+    const token = landing.searchParams.get('token')
+    expect((await anonymous('POST', '/auth/reset-password', { newPassword: testPassword, token })).status).toBe(200)
+    const signedIn = await anonymous('POST', '/auth/sign-in/email', { email: 'new@example.com', password: testPassword })
+    expect(signedIn.status).toBe(200)
+    // Created unverified; opening the link verified the email.
+    expect(signedIn.body.user.emailVerified).toBe(true)
+  })
+
+  test('banning ends the user\'s sessions and blocks sign in until unbanned', async () => {
+    const { app, auth, as, request } = await adminSetup()
+    const member = as(await signIn(app, auth, 'member@example.com'))
+    const { id } = (await member('GET', '/auth/get-session')).body.user
+    expect((await request('POST', '/auth/admin/ban-user', { userId: id })).status).toBe(200)
+    expect((await member('GET', '/months')).status).toBe(401)
+    const blocked = await as(null)('POST', '/auth/sign-in/email', { email: 'member@example.com', password: testPassword })
+    expect(blocked.status).toBe(403)
+    expect(blocked.body.code).toBe('BANNED_USER')
+    expect((await request('POST', '/auth/admin/unban-user', { userId: id })).status).toBe(200)
+    expect((await as(null)('POST', '/auth/sign-in/email', { email: 'member@example.com', password: testPassword })).status).toBe(200)
+  })
+
+  test('an admin deletes users', async () => {
+    const { auth, as, request } = await adminSetup()
+    const member = await createTestUser(auth, 'member@example.com')
+    expect((await request('POST', '/auth/admin/remove-user', { userId: member.id })).status).toBe(200)
+    expect((await as(null)('POST', '/auth/sign-in/email', { email: 'member@example.com', password: testPassword })).status).toBe(401)
+  })
+
+  test('an admin can\'t change roles or passwords', async () => {
+    const { auth, request } = await adminSetup()
+    const member = await createTestUser(auth, 'member@example.com')
+    expect((await request('POST', '/auth/admin/set-role', { userId: member.id, role: 'admin' })).status).toBe(403)
+    expect((await request('POST', '/auth/admin/set-user-password', { userId: member.id, newPassword: 'another long password' })).status).toBe(403)
   })
 })

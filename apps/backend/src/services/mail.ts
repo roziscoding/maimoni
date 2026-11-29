@@ -1,3 +1,4 @@
+import { Resend } from 'resend'
 import { log } from '../lib/log'
 
 export interface Mail {
@@ -12,7 +13,6 @@ export interface MailServiceOptions {
   apiKey?: string
   /** Sender, e.g. `maimoni <no-reply@example.com>`; its domain has to be verified in Resend. */
   from?: string
-  fetch?: typeof fetch
 }
 
 export interface MailService {
@@ -23,23 +23,19 @@ export interface MailService {
 /** Resend's shared sender: needs no verified domain, but only delivers to the Resend account's own address. */
 const DEFAULT_FROM = 'maimoni <onboarding@resend.dev>'
 
-/** Sends email through Resend's API. */
-export function createMailService({ apiKey, from, fetch: fetcher = fetch }: MailServiceOptions = {}): MailService {
+/** Sends email through Resend. */
+export function createMailService({ apiKey, from }: MailServiceOptions = {}): MailService {
+  const resend = apiKey ? new Resend(apiKey) : null
   return {
     async send({ to, subject, text, html }) {
-      if (!apiKey) {
+      if (!resend) {
         log.warn('RESEND_API_KEY is not set, email not sent')
         return
       }
       try {
-        const response = await fetcher('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: { 'authorization': `Bearer ${apiKey}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ from: from || DEFAULT_FROM, to: [to], subject, text, html }),
-          signal: AbortSignal.timeout(10_000),
-        })
-        if (!response.ok)
-          throw new Error(`HTTP ${response.status}: ${await response.text()}`)
+        const { error } = await resend.emails.send({ from: from || DEFAULT_FROM, to: [to], subject, text, html })
+        if (error)
+          throw new Error(`${error.name}: ${error.message}`)
       }
       catch (error) {
         log.withError(error).error('sending email failed')

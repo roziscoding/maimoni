@@ -1,13 +1,17 @@
 import type { BetterAuthOptions } from 'better-auth'
 import type { Database } from './db'
-import type { Mail, MailService } from './services/mail'
+import type { MailService } from './services/mail'
 import process from 'node:process'
 import { passkey } from '@better-auth/passkey'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { bearer } from 'better-auth/plugins'
+import { admin, bearer } from 'better-auth/plugins'
+import { createAccessControl } from 'better-auth/plugins/access'
+import { defaultStatements } from 'better-auth/plugins/admin/access'
+import { eq } from 'drizzle-orm'
 import { createMiddleware } from 'hono/factory'
 import { schema } from './db'
+import { passwordResetMail, welcomeMail } from './emails'
 import { appLinksFromEnv, passkeyOrigins } from './lib/app-links'
 import { appleClientSecret } from './lib/apple'
 import { log } from './lib/log'
@@ -31,21 +35,32 @@ export const RESET_PASSWORD_PATH = '/reset-password'
 
 const RESET_TOKEN_TTL_SECONDS = 60 * 60
 
-function resetPasswordMail(to: string, url: string): Mail {
-  return {
-    to,
-    subject: 'Redefinir sua senha do maimoni',
-    text: [
-      'Recebemos um pedido para redefinir a senha da sua conta no maimoni.',
-      `Abra o link para escolher uma nova senha:\n${url}`,
-      'O link vale por 1 hora. Se você não fez esse pedido, ignore este e-mail.',
-    ].join('\n\n'),
-    html: [
-      '<p>Recebemos um pedido para redefinir a senha da sua conta no maimoni.</p>',
-      `<p><a href="${url.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}">Escolher uma nova senha</a></p>`,
-      '<p>O link vale por 1 hora. Se você não fez esse pedido, ignore este e-mail.</p>',
-    ].join('\n'),
-  }
+/**
+ * The email with a password reset link. A user with no way to sign in yet (no password, Google or
+ * Apple account) is one an admin created without a password, so the link is their first access and
+ * the email welcomes them instead. Its link lands on the page with `?welcome=1`, which Better Auth
+ * keeps when it adds the token, so the page greets them too.
+ */
+async function resetLinkMail(db: Database, user: { id: string, email: string, name: string }, url: string) {
+  const [account] = await db.select({ id: schema.account.id }).from(schema.account).where(eq(schema.account.userId, user.id)).limit(1)
+  if (account)
+    return passwordResetMail({ to: user.email, url, expiresIn: RESET_TOKEN_TTL_SECONDS })
+  const link = new URL(url)
+  link.searchParams.set('callbackURL', `${RESET_PASSWORD_PATH}?welcome=1`)
+  return welcomeMail({ to: user.email, url: link.toString(), expiresIn: RESET_TOKEN_TTL_SECONDS, name: user.name })
+}
+
+const ac = createAccessControl(defaultStatements)
+
+/**
+ * Roles of the admin plugin. `admin` gets only the basic user management the web offers (list,
+ * create, ban, delete): no passwords, role changes, impersonation or session handling. Password
+ * resets go through the emailed link, like a user asking for one.
+ * Everyone else is `user`, with no admin permission.
+ */
+const roles = {
+  admin: ac.newRole({ user: ['list', 'create', 'ban', 'delete'], session: [] }),
+  user: ac.newRole({ user: [], session: [] }),
 }
 
 function list(value: string | undefined) {
@@ -87,8 +102,8 @@ function socialProviders(env: Record<string, string | undefined>, disableSignUp:
 }
 
 /**
- * Sign up is disabled everywhere unless `AUTH_SIGNUP_ENABLED` is `true`; otherwise users are inserted
- * into the `user` table by hand. Google and Apple sign in link to an existing user with the same
+ * Sign up is disabled everywhere unless `AUTH_SIGNUP_ENABLED` is `true`; otherwise an admin creates
+ * users from the web. Google and Apple sign in link to an existing user with the same
  * email, as long as its `email_verified` is true.
  */
 export function createAuth({ db, baseURL, secret, trustedOrigins, mail, env = process.env }: AuthOptions) {
@@ -117,7 +132,12 @@ export function createAuth({ db, baseURL, secret, trustedOrigins, mail, env = pr
       revokeSessionsOnPasswordReset: true,
       // Not awaited: waiting for Resend would make requests for existing emails slower than for unknown ones.
       sendResetPassword: async ({ user, url }) => {
-        void mailer.send(resetPasswordMail(user.email, url))
+        void resetLinkMail(db, user, url).then(mailer.send, error => log.withError(error).error('rendering the password reset email failed'))
+      },
+      // Opening the emailed link proves the email is theirs, which lets Google and Apple sign in link to the user.
+      onPasswordReset: async ({ user }) => {
+        if (!user.emailVerified)
+          await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, user.id))
       },
     },
     socialProviders: socialProviders(env, disableSignUp),
@@ -132,6 +152,8 @@ export function createAuth({ db, baseURL, secret, trustedOrigins, mail, env = pr
       }),
       // Lets the mobile app send `Authorization: Bearer <token>` instead of cookies.
       bearer(),
+      // Users get the `admin` role by hand, in the `user` table.
+      admin({ ac, roles, defaultRole: 'user', adminRoles: ['admin'], bannedUserMessage: 'Sua conta foi bloqueada.' }),
     ],
     telemetry: { enabled: false },
   })
