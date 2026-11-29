@@ -31,8 +31,11 @@ const { data, error, refresh, status } = await useAsyncData('admin-users', async
 }, { watch: [page, search] })
 
 // Deleting the last user of the last page leaves that page empty: go back to the one before.
+// A failed load also empties `data`; that one keeps the page, so its error stays on screen.
 watch(data, (value) => {
-  const last = Math.max(1, Math.ceil((value?.total ?? 0) / PAGE_SIZE))
+  if (!value)
+    return
+  const last = Math.max(1, Math.ceil(value.total / PAGE_SIZE))
   if (page.value > last)
     page.value = last
 })
