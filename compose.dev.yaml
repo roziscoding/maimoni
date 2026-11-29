@@ -136,10 +136,6 @@ services:
           initial_sync: true
           ignore:
             - node_modules/
-        # The env file is only read when the container is created, so a change (`mise run envs`)
-        # recreates it. The image doesn't change: .dockerignore leaves .env out.
-        - action: rebuild
-          path: ./apps/backend/.env
         - action: rebuild
           path: ./bun.lock
         - action: rebuild
