@@ -84,11 +84,16 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
   - Sign in with email and password, Google, Apple or a passkey. Google and Apple are enabled only when their credentials are set.
   - Sign up is disabled everywhere unless `AUTH_SIGNUP_ENABLED` is `true`, which opens it for email, Google and Apple with no allowlist. With it off, an admin creates users on the web's **Usuários** page. It either sets the password there (for test accounts, such as App Review's) or creates the user without one and emails the reset link to choose it. `email_verified` is checked by default, so Google and Apple sign in link to the user with the same email.
   - User management is Better Auth's `admin` plugin, at `/api/auth/admin/*`. Only the `admin` role has permissions, and only to list, create, ban and delete: no passwords, role changes, impersonation or session handling. To reset a password, the page sends the user the same emailed link as `POST /api/password-reset`. Everyone else gets the `user` role, with none. Banning ends every session of the user and blocks sign in until unbanned.
-  - The first admin is set by hand. Users can also still be inserted by hand; store the email in lowercase, since Better Auth looks it up that way:
+  - The first admin is set by hand. For a user who already exists:
 
     ```sql
     UPDATE "user" SET role = 'admin' WHERE email = 'me@example.com';
-    INSERT INTO "user" (name, email, email_verified) VALUES ('Name', 'me@example.com', true);
+    ```
+
+    Users can also still be inserted by hand, with the email in lowercase, since Better Auth looks it up that way. Add `role` to make the new user an admin:
+
+    ```sql
+    INSERT INTO "user" (name, email, email_verified, role) VALUES ('Name', 'me@example.com', true, 'admin');
     ```
 
   - Password reset: `POST /api/password-reset` always answers 204, so it can't be used to find out which emails have an account. It wraps Better Auth's `request-password-reset`, which answers 200 with a body. A user with no way to sign in yet (no password, Google or Apple account: one an admin created without a password) gets a welcome email with the same link instead, which opens the page as `/reset-password?welcome=1` to greet them too. Resetting a password through the link sets `email_verified`, since opening it proves the email is theirs. The email is sent through Resend's SDK (`apps/backend/src/services/mail.ts`) after the response: the endpoint answers before Better Auth looks the email up, so the response takes the same time either way. Resetting a password signs out every session of that user.
