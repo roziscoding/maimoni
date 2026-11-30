@@ -46,6 +46,8 @@ async function clearData() {
 
         <SessionList />
 
+        <ApiKeyList />
+
         <SettingsSection v-if="flags?.purge" title="Zona de perigo" description="Ações que não podem ser desfeitas." danger>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <div class="min-w-0 flex-1">

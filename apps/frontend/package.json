@@ -9,6 +9,7 @@
     "postinstall": "bun --bun nuxt prepare"
   },
   "dependencies": {
+    "@better-auth/api-key": "1.7.14",
     "@iconify-json/lucide": "^1.2.139",
     "@iconify-json/simple-icons": "^1.2.102",
     "@loglayer/transport-pino": "3.3.0",

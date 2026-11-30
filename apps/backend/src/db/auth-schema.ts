@@ -76,3 +76,29 @@ export const passkey = pgTable('passkey', {
   aaguid: text('aaguid'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
 }, table => [index('passkey_user_id').on(table.userId), index('passkey_credential_id').on(table.credentialID)])
+
+/** API keys from the api-key plugin. `key` holds the hash; `start` keeps the first characters to tell keys apart. */
+export const apikey = pgTable('api_key', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  configId: text('config_id').notNull().default('default'),
+  name: text('name'),
+  start: text('start'),
+  /** The user who owns the key. */
+  referenceId: uuid('reference_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  prefix: text('prefix'),
+  key: text('key').notNull(),
+  refillInterval: integer('refill_interval'),
+  refillAmount: integer('refill_amount'),
+  lastRefillAt: timestamp('last_refill_at', { withTimezone: true }),
+  enabled: boolean('enabled').notNull().default(true),
+  rateLimitEnabled: boolean('rate_limit_enabled').notNull().default(true),
+  rateLimitTimeWindow: integer('rate_limit_time_window'),
+  rateLimitMax: integer('rate_limit_max'),
+  requestCount: integer('request_count').notNull().default(0),
+  remaining: integer('remaining'),
+  lastRequest: timestamp('last_request', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  permissions: text('permissions'),
+  metadata: text('metadata'),
+  ...timestamps,
+}, table => [index('api_key_config_id').on(table.configId), index('api_key_reference_id').on(table.referenceId), index('api_key_key').on(table.key)])

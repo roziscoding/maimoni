@@ -14,6 +14,11 @@ Every route below except `/api/health`, `/api/sign-in-providers`, `/api/password
 - **Mobile:** `Authorization: Bearer <token>`.
   - The token comes in the `set-auth-token` header of every sign in response.
   - `GET /api/auth/get-session` sends it again in the same header when it renews the session.
+- **Scripts:** `x-api-key: <key>`, with a key the user creates in the web's settings.
+  - Keys start with `maimoni_`, have no expiry and no rate limit.
+  - A key acts as a session of its owner, with full access. There are no per-key permissions.
+  - An unknown or deleted key answers 401, like a missing session.
+  - Keys are managed with the `api-key` plugin's `/api/auth/api-key/*` endpoints (`create`, `list`, `delete`). The full key is only in the `create` response.
 - **Errors:** Better Auth's own routes answer `{ message, code }`; the routes below answer `{ error }`.
 
 `/api/auth/*` is [Better Auth's API](https://www.better-auth.com/docs/concepts/api) (`basePath: '/api/auth'`). Sign up is disabled unless `AUTH_SIGNUP_ENABLED` is `true`; otherwise an admin creates users through the `admin` plugin's `/api/auth/admin/*` endpoints, which answer 403 to anyone without the `admin` role (see [`decisions.md`](decisions.md)).

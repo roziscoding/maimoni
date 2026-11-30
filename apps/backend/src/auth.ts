@@ -2,9 +2,11 @@ import type { BetterAuthOptions } from 'better-auth'
 import type { Database } from './db'
 import type { MailService } from './services/mail'
 import process from 'node:process'
+import { apiKey } from '@better-auth/api-key'
 import { passkey } from '@better-auth/passkey'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError } from 'better-auth/api'
 import { admin, bearer } from 'better-auth/plugins'
 import { createAccessControl } from 'better-auth/plugins/access'
 import { defaultStatements } from 'better-auth/plugins/admin/access'
@@ -34,6 +36,9 @@ export interface AuthOptions {
 export const RESET_PASSWORD_PATH = '/reset-password'
 
 const RESET_TOKEN_TTL_SECONDS = 60 * 60
+
+/** Starts every API key, so one pasted somewhere it shouldn't be is recognizable. */
+export const API_KEY_PREFIX = 'maimoni_'
 
 /**
  * The email with a password reset link. A user with no way to sign in yet (no password, Google or
@@ -154,6 +159,17 @@ export function createAuth({ db, baseURL, secret, trustedOrigins, mail, env = pr
       bearer(),
       // The first admin gets the role by hand, in the `user` table; admins give it to others on the web.
       admin({ ac, roles, defaultRole: 'user', adminRoles: ['admin'], bannedUserMessage: 'Sua conta foi bloqueada.' }),
+      // Users create keys on the web to call the API from scripts, sending `x-api-key: <key>`. A
+      // key acts as a session of its owner, with full access to their data.
+      apiKey({
+        defaultPrefix: API_KEY_PREFIX,
+        requireName: true,
+        enableSessionForAPIKeys: true,
+        // What the web shows to tell keys apart. The default 6 characters don't get past the prefix.
+        startingCharactersConfig: { charactersLength: API_KEY_PREFIX.length + 4 },
+        // The plugin's default is 10 requests a day per key.
+        rateLimit: { enabled: false },
+      }),
     ],
     telemetry: { enabled: false },
   })
@@ -170,10 +186,17 @@ export interface AuthEnv {
   }
 }
 
-/** Answers 401 without a valid session; otherwise exposes `user` and `session` on the context. */
+/**
+ * Answers 401 without a valid session; otherwise exposes `user` and `session` on the context. An
+ * unknown, expired or disabled API key makes `getSession` throw rather than return `null`.
+ */
 export function requireSession(auth: Auth) {
   return createMiddleware<AuthEnv>(async (c, next) => {
-    const result = await auth.api.getSession({ headers: c.req.raw.headers })
+    const result = await auth.api.getSession({ headers: c.req.raw.headers }).catch((error: unknown) => {
+      if (error instanceof APIError)
+        return null
+      throw error
+    })
     if (!result)
       return c.json({ error: 'Unauthorized' }, 401)
     c.set('user', result.user)

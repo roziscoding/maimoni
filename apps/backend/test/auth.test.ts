@@ -1,6 +1,7 @@
 import type { MonthListEntry, SessionEntry, TemplateDetail } from '@maimoni/shared'
 import { describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
+import { API_KEY_PREFIX } from '../src/auth'
 import * as schema from '../src/db/schema'
 import { createTestUser, login, setup, signIn, testPassword } from './setup'
 
@@ -292,5 +293,39 @@ describe('admin', () => {
     const { auth, request } = await adminSetup()
     const member = await createTestUser(auth, 'member@example.com')
     expect((await request('POST', '/auth/admin/set-user-password', { userId: member.id, newPassword: 'another long password' })).status).toBe(403)
+  })
+})
+
+describe('api keys', () => {
+  test('a key starts with the prefix and acts as its owner', async () => {
+    const { as, request } = await setup()
+    const created = await request('POST', '/auth/api-key/create', { name: 'script' })
+    expect(created.status).toBe(200)
+    expect(created.body.key).toStartWith(API_KEY_PREFIX)
+    const withKey = as({ 'x-api-key': created.body.key })
+    expect((await withKey('GET', '/months')).status).toBe(200)
+    expect((await withKey('GET', '/auth/get-session')).body.user.email).toBe('owner@example.com')
+  })
+
+  test('lists keys without the key itself and stops accepting a deleted one', async () => {
+    const { as, request } = await setup()
+    const { body: created } = await request('POST', '/auth/api-key/create', { name: 'script' })
+    const { body: listed } = await request('GET', '/auth/api-key/list')
+    expect(listed.apiKeys).toHaveLength(1)
+    expect(listed.apiKeys[0].name).toBe('script')
+    expect(listed.apiKeys[0].key).toBeUndefined()
+    expect(listed.apiKeys[0].start).toBe(created.key.slice(0, API_KEY_PREFIX.length + 4))
+    expect((await request('POST', '/auth/api-key/delete', { keyId: created.id })).status).toBe(200)
+    expect((await as({ 'x-api-key': created.key })('GET', '/months')).status).toBe(401)
+    expect((await as({ 'x-api-key': `${API_KEY_PREFIX}${'x'.repeat(64)}` })('GET', '/months')).status).toBe(401)
+  })
+
+  test('a key needs a name and isn\'t rate limited', async () => {
+    const { as, request } = await setup()
+    expect((await request('POST', '/auth/api-key/create', {})).status).toBe(400)
+    const { body: created } = await request('POST', '/auth/api-key/create', { name: 'script' })
+    const withKey = as({ 'x-api-key': created.key })
+    for (let i = 0; i < 12; i++)
+      expect((await withKey('GET', '/months')).status).toBe(200)
   })
 })

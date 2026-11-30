@@ -10,6 +10,7 @@
     "db:migrate": "bun src/db/migrate.ts"
   },
   "dependencies": {
+    "@better-auth/api-key": "1.7.14",
     "@better-auth/passkey": "1.7.14",
     "@hono/zod-validator": "0.9.1",
     "@loglayer/hono": "2.4.0",
