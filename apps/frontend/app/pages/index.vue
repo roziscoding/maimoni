@@ -1,211 +1,263 @@
 <script setup lang="ts">
-import type { DailySpend, MonthListEntry } from '@maimoni/shared'
-import { currencies as knownCurrencies, nextActiveDay, spendInMain, summarizeMonth } from '@maimoni/shared'
-
-definePageMeta({ key: route => route.fullPath })
-
-useHead({ title: 'Gastos diários · maimoni' })
-
-const now = new Date()
-const year = now.getFullYear()
-const month = now.getMonth() + 1
-
-const toast = useToast()
-const { data, error, summary, refreshingRate, refreshRate, addSpend, updateSpend, removeSpend, closeDay, updateMonth } = await useMonth(year, month)
-const { data: months } = useNuxtData<MonthListEntry[]>('months')
-const hasPrevious = computed(() => months.value?.some(entry => entry.year * 12 + entry.month < year * 12 + month) ?? false)
-
-const currencies = useCurrencies()
-await currencies.ready
-/** With a single currency in the month there is no equivalent in another one to show. */
-const exchange = computed(() => currencies.shownInMonth(data.value).length > 1)
-
-const allowance = computed(() => summary.value?.allowance)
-const activeDay = computed(() => allowance.value?.activeDay ?? null)
-/** Days before today that were never closed: their budget hasn't been spread yet. */
-const lagging = computed(() => activeDay.value !== null && activeDay.value < now.getDate())
-
-/** The currency the month is worked out in; every figure here is in it. */
-const main = computed(() => summary.value?.main ?? knownCurrencies[0])
-/** A spend's cost to the allowance (one in another currency is converted the way the allowance counts it). */
-const costOf = (spend: DailySpend) => summary.value ? spendInMain(spend, summary.value) : null
-
-const spendsToday = computed(() => data.value?.spends.filter(spend => spend.day === activeDay.value) ?? [])
-
-/* -------------------------------- Close day ------------------------------- */
-
-const next = computed(() => data.value ? nextActiveDay(data.value.month) : null)
-/** The summary as it will look once the day is closed: same data, open day moved forward. */
-const afterClose = computed(() => {
-  if (!data.value || next.value === null)
-    return null
-  const { month: current, items, spends, rates } = data.value
-  return summarizeMonth({ ...current, activeDay: next.value }, items, { rates: rates?.rates ?? null, spends }).allowance
+definePageMeta({ layout: false })
+useHead({
+  title: 'maimoni · No azul, um dia por vez',
+  meta: [{ name: 'description', content: 'Descubra quanto pode gastar hoje depois das contas do mês. Grátis, sem precisar de conta no celular.' }],
 })
-const closing = ref(false)
-const confirmingClose = ref(false)
 
-async function confirmClose() {
-  closing.value = true
-  const closedDay = activeDay.value
-  const previous = await closeDay()
-  closing.value = false
-  confirmingClose.value = false
-  if (closedDay === null)
-    return
-  toast.add({
-    title: `Dia ${closedDay} fechado`,
-    description: summary.value?.allowance.amount == null ? undefined : `Novo valor diário: ${formatMoney(summary.value.allowance.amount, main.value)}.`,
-    color: 'neutral',
-    icon: 'i-lucide-calendar-check',
-    // Long enough to notice a misclick and undo it.
-    duration: 10_000,
-    actions: [{ label: 'Desfazer', color: 'neutral', variant: 'outline', onClick: () => updateMonth({ activeDay: previous ?? null }) }],
-  })
-}
+const phrases = ['um dia', 'um cafezinho', 'uma pizza', 'um almoço', 'um gasto', 'uma decisão']
+const current = ref(0)
+const phrase = computed(() => phrases[current.value]!.split(' '))
+let timer: number | undefined
+
+onMounted(() => {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    timer = window.setInterval(() => {
+      current.value = (current.value + 1) % phrases.length
+    }, 2600)
+  }
+})
+onUnmounted(() => window.clearInterval(timer))
+
+const features = [
+  { icon: 'i-lucide-calendar-days', title: 'Modelo mensal', description: 'Salve a renda e as contas que se repetem. No mês seguinte, revise só o que mudou.' },
+  { icon: 'i-lucide-list-checks', title: 'Contas a pagar', description: 'Marque o que já pagou e confira o que ainda falta acertar.' },
+  { icon: 'i-lucide-receipt-text', title: 'Gastos do dia', description: 'Lance o valor. Se quiser, descreva o gasto. Dá pra editar ou excluir um lançamento.' },
+  { icon: 'i-lucide-gauge', title: 'Disponível hoje', description: 'Veja quanto ainda pode gastar e quanto do valor de hoje já foi usado.' },
+  { icon: 'i-lucide-refresh-cw', title: 'Fechamento do dia', description: 'Antes de fechar, confira como a sobra ou o excesso muda o valor dos próximos dias.' },
+  { icon: 'i-lucide-arrow-right-left', title: 'Várias moedas', description: 'Registre gastos em outras moedas e veja o equivalente na moeda principal do mês.' },
+]
+
+const meals = [{ name: 'Pizza', price: 30 }, { name: 'Lanche', price: 18 }]
+const meal = ref(meals[0]!)
+const difference = computed(() => 30 - 6 - meal.value.price)
+const tomorrow = computed(() => 30 + difference.value / 6)
 </script>
 
 <template>
-  <UDashboardPanel id="today">
-    <template #header>
-      <UDashboardNavbar :title="activeDay === null ? 'Hoje' : dayLabel(year, month, activeDay)">
-        <template v-if="next !== null && activeDay !== null" #right>
-          <UButton
-            label="Fechar o dia"
-            icon="i-lucide-calendar-check"
-            color="neutral"
-            :variant="lagging ? 'solid' : 'outline'"
-            @click="confirmingClose = true"
-          />
-        </template>
-      </UDashboardNavbar>
-    </template>
-
-    <template #body>
-      <div v-if="data && allowance" class="mx-auto w-full max-w-2xl space-y-10 py-2">
-        <UAlert
-          v-if="lagging"
-          color="warning"
-          variant="subtle"
-          icon="i-lucide-calendar-clock"
-          :title="`O dia ${activeDay} ainda está aberto`"
-          description="Gastos novos entram nele. Feche o dia para levar a sobra (ou o que passou) para os dias que faltam."
-        />
-
-        <template v-if="activeDay !== null && allowance.amount !== null">
-          <DayHero v-if="summary" :summary="summary" :spends="spendsToday" :exchange="exchange" />
-
-          <NoCurrenciesAlert v-if="currencies.none.value" />
-          <SpendForm :day="activeDay" :create="addSpend" autofocus />
-
-          <section v-if="spendsToday.length" aria-labelledby="today-spends" class="space-y-2">
-            <div class="flex items-baseline justify-between">
-              <h2 id="today-spends" class="text-sm font-medium text-muted">
-                Gastos do dia
-              </h2>
-              <span class="money text-sm text-muted">{{ formatMoney(allowance.spentToday, main) }}</span>
-            </div>
-            <ul class="divide-y divide-default">
-              <SpendRow
-                v-for="spend in spendsToday"
-                :key="spend.id"
-                :spend="spend"
-                :main="main"
-                :cost="costOf(spend)"
-                @update="updateSpend(spend.id, $event)"
-                @remove="removeSpend(spend.id)"
-              />
-            </ul>
-          </section>
-
-          <p class="text-sm text-muted">
-            O mês tem <span class="money text-toned">{{ formatMoney(summary?.net, main) }}</span> livres depois das contas.
-            <template v-if="allowance.spentBefore">
-              Já foram <span class="money text-toned">{{ formatMoney(allowance.spentBefore, main) }}</span> nos
-              <NuxtLink to="/?view=calendar" class="underline decoration-dotted underline-offset-2 hover:text-default">
-                dias anteriores
-              </NuxtLink>,
-            </template>
-            <template v-else>
-              Isso
-            </template>
-            dividido por {{ allowance.days }} {{ allowance.days === 1 ? 'dia' : 'dias' }} dá
-            <span class="money text-toned">{{ formatMoney(allowance.amount, main) }}</span> por dia.
-          </p>
-        </template>
-
-        <UEmpty
-          v-else-if="activeDay === null"
-          icon="i-lucide-flag"
-          :title="`Todos os dias de ${monthName(month).toLowerCase()} foram fechados`"
-          :description="`No mês, os gastos do dia a dia somaram ${formatMoney(allowance.spentTotal, main)}.`"
-          variant="naked"
-        />
-
-        <UEmpty
-          v-else
-          icon="i-lucide-hourglass"
-          title="Ainda não dá para calcular o dia"
-          :description="data.rateError ? `A cotação falhou: ${data.rateError}` : 'Falta a cotação de uma das moedas do mês.'"
-          variant="naked"
-        >
-          <template #actions>
-            <UButton
-              label="Tentar novamente"
-              icon="i-lucide-refresh-cw"
-              color="neutral"
-              variant="subtle"
-              :loading="refreshingRate"
-              @click="refreshRate()"
-            />
-          </template>
-        </UEmpty>
-
+  <div class="landing">
+    <header class="wrap flex items-center justify-between border-b border-default py-4">
+      <div class="flex items-center gap-2 text-xl font-bold tracking-tight">
+        <span class="size-8 bg-current [mask:url(/favicon.svg)_center/contain_no-repeat]" />
+        maimoni
       </div>
+      <div class="flex items-center gap-3">
+        <UColorModeButton />
+        <NuxtLink to="/app" class="text-sm font-semibold hover:underline">
+          Entrar na web ↗
+        </NuxtLink>
+      </div>
+    </header>
 
-      <MonthCreate v-else-if="error?.statusCode === 404" :year="year" :month="month" :has-previous="hasPrevious" class="my-auto" />
+    <main>
+      <section class="wrap grid items-center gap-6 py-10 sm:grid-cols-[1.19fr_1fr] lg:py-20">
+        <div>
+          <h1 class="font-bold" aria-label="No azul, um dia por vez.">
+            No azul,<br>
+            <Transition name="rotate">
+              <span :key="current" class="inline-block whitespace-nowrap" aria-hidden="true">
+                {{ phrase[0] }}
+                <span class="underline decoration-maimoni decoration-[0.065em] underline-offset-[0.05em]">{{ phrase[1] }}</span>
+              </span>
+            </Transition>
+            <br>por vez.
+          </h1>
+          <p class="mt-6 max-w-[32ch] text-toned">
+            <strong class="text-highlighted">Quanto posso gastar hoje?</strong>
+            Você informa quanto ganha e lista as contas do mês. O maimoni divide o que sobra pelos dias que faltam e atualiza o valor de hoje a cada gasto.
+          </p>
+          <p class="my-4 font-semibold">
+            É grátis. No celular, nem precisa de conta.
+          </p>
+          <UButton to="/download" color="neutral" size="xl" trailing-icon="i-lucide-arrow-down">
+            Baixar o app
+          </UButton>
+        </div>
 
-      <UEmpty
-        v-else-if="error"
-        icon="i-lucide-cloud-off"
-        title="Não foi possível carregar o mês"
-        :description="errorMessage(error)"
-        variant="naked"
-        class="my-auto"
-      />
+        <div class="relative mx-auto w-full max-w-md pb-16">
+          <div class="rounded-2xl border border-default bg-default p-[7%] shadow-sm">
+            <div class="flex items-center justify-between font-semibold">
+              Gastos diários <UIcon name="i-lucide-ellipsis" />
+            </div>
+            <div class="money mt-8 text-[clamp(2.25rem,5.5vw,4.5rem)] font-semibold tracking-tight">
+              R$ 24,00
+            </div>
+            <div class="mt-1 text-sm text-muted">
+              Sobrando de R$ 30,00 para hoje.
+            </div>
+            <div class="my-6 h-2.5 overflow-hidden rounded-full bg-accented">
+              <div class="h-full w-1/5 bg-inverted" />
+            </div>
+            <div class="flex items-center justify-between border-b border-default py-3 font-semibold">
+              Gastos do dia
+              <span class="grid size-6 place-items-center rounded-md bg-inverted text-inverted">+</span>
+            </div>
+            <div class="flex justify-between pt-4 pr-[24%] pb-[13%] text-sm">
+              Café <span class="money">R$ 6,00</span>
+            </div>
+          </div>
+          <img src="/coffee.svg" alt="" class="absolute right-[-4%] bottom-0 w-[36%] rotate-6 drop-shadow-[1px_2px_0_white]">
+        </div>
+      </section>
 
-      <DailySpendHistory />
+      <section class="border-y border-default bg-muted py-12 lg:py-20">
+        <div class="wrap">
+          <h2>Será que dá pra pedir uma pizza hoje?</h2>
+          <p class="mt-4 max-w-[63ch] text-toned">
+            Imagine que, depois de separar o dinheiro das contas, você tem <strong>R$ 210 pra última semana do mês.</strong> O maimoni faz a conta pra você.
+          </p>
+          <div class="equation my-8 flex items-center justify-around border-y border-default py-6 text-center">
+            <div>R$ 210<small>Disponíveis</small></div>
+            ÷
+            <div>7 dias<small>Incluindo hoje</small></div>
+            =
+            <div>R$ 30<small>Por dia</small></div>
+          </div>
+          <div class="grid items-center gap-8 sm:grid-cols-2 lg:gap-16">
+            <div>
+              <h3 class="text-2xl font-bold tracking-tight lg:text-4xl">
+                Depois do café, restam R$ 24.
+              </h3>
+              <p class="mt-4 text-toned">
+                Você lançou R$ 6 do café de manhã. Agora, no jantar, tá em dúvida entre uma pizza de R$ 30 e um lanche de R$ 18.
+              </p>
+              <p class="my-4 text-toned">
+                Compare as duas opções e veja quanto vai poder gastar amanhã.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <UButton
+                  v-for="option in meals"
+                  :key="option.name"
+                  color="neutral"
+                  :variant="meal.name === option.name ? 'solid' : 'outline'"
+                  :aria-pressed="meal.name === option.name"
+                  @click="meal = option"
+                >
+                  {{ option.name }} de R$ {{ option.price }}
+                </UButton>
+              </div>
+            </div>
+            <div class="space-y-3 rounded-2xl border border-default bg-default p-5 shadow-sm lg:p-9" aria-live="polite">
+              <div class="flex justify-between">
+                Valor de hoje <b class="money">R$ 30</b>
+              </div>
+              <div class="flex justify-between">
+                Café <b class="money">− R$ 6</b>
+              </div>
+              <div class="flex justify-between">
+                {{ meal.name }} <b class="money">− R$ {{ meal.price }}</b>
+              </div>
+              <div class="border-t border-dashed border-default pt-3 font-semibold">
+                {{ difference < 0 ? 'R$ 6 acima do valor de hoje' : 'Sobraram R$ 6 hoje' }}
+              </div>
+              <div class="pt-3">
+                <small>A partir de amanhã</small>
+                <output class="money text-2xl font-bold lg:text-4xl">R$ {{ tomorrow }} por dia</output>
+              </div>
+              <div class="text-sm text-toned">
+                Ao fechar o dia, o maimoni {{ difference < 0 ? 'desconta R$ 1 de' : 'acrescenta R$ 1 a' }} cada um dos 6 dias que faltam.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <UModal
-        v-model:open="confirmingClose"
-        :title="activeDay === null ? 'Fechar o dia' : `Fechar o dia ${activeDay}?`"
-        :ui="{ footer: 'justify-end' }"
-      >
-        <template v-if="allowance && afterClose" #body>
-          <div class="space-y-3 text-sm">
-            <p v-if="(allowance.remaining ?? 0) >= 0">
-              Sobraram <span class="money font-semibold text-highlighted">{{ formatMoney(allowance.remaining, main) }}</span>.
-              Eles vão para os dias que faltam.
+      <section class="wrap py-12 lg:py-20">
+        <h2>O maimoni no dia a dia</h2>
+        <div class="mt-9 grid gap-8 sm:grid-cols-3">
+          <div v-for="feature in features" :key="feature.title">
+            <UIcon :name="feature.icon" class="mb-3 size-6" />
+            <h3 class="text-xl font-semibold tracking-tight">
+              {{ feature.title }}
+            </h3>
+            <div class="mt-2 text-toned">
+              {{ feature.description }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="border-t border-default bg-muted py-12 lg:py-20">
+        <div class="wrap grid items-center gap-8 sm:grid-cols-[1.25fr_1fr]">
+          <div>
+            <h2>Leve o maimoni no bolso.</h2>
+            <p class="mt-4 text-toned">
+              Baixe grátis e escolha <strong>“Usar sem conta”</strong> pra começar. Seus dados ficam no celular.
             </p>
-            <p v-else>
-              O dia passou <span class="money font-semibold text-error">{{ formatMoney(-(allowance.remaining ?? 0), main) }}</span>.
-              Isso sai dos dias que faltam.
-            </p>
-            <p v-if="afterClose.activeDay !== null && afterClose.amount !== null" class="rounded-lg bg-elevated p-3">
-              A partir {{ afterClose.activeDay === now.getDate() ? 'de hoje' : `do dia ${afterClose.activeDay}` }}:
-              <span class="money text-base font-semibold text-highlighted">{{ formatMoney(afterClose.amount, main) }}</span> por dia,
-              por {{ afterClose.days }} {{ afterClose.days === 1 ? 'dia' : 'dias' }}.
-            </p>
-            <p v-else class="rounded-lg bg-elevated p-3">
-              Era o último dia do mês.
+            <p class="mt-4 text-toned">
+              Prefere usar na web? Aí você precisa de uma conta.
             </p>
           </div>
-        </template>
-        <template #footer="{ close }">
-          <UButton label="Cancelar" color="neutral" variant="outline" @click="close" />
-          <UButton label="Fechar o dia" icon="i-lucide-calendar-check" :loading="closing" @click="confirmClose" />
-        </template>
-      </UModal>
-    </template>
-  </UDashboardPanel>
+          <div class="grid justify-items-start gap-4 sm:justify-items-center">
+            <UButton to="/download" color="neutral" size="xl" trailing-icon="i-lucide-arrow-down">
+              Baixar o app
+            </UButton>
+            <span class="text-sm text-toned">Android via APK · iPhone via TestFlight</span>
+            <NuxtLink to="/app" class="text-sm font-semibold underline underline-offset-4">
+              Entrar na web ↗
+            </NuxtLink>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 </template>
+
+<style scoped>
+.wrap {
+  width: min(89%, 70rem);
+  margin-inline: auto;
+}
+
+h1 {
+  font-size: min(7.45vw, 5.875rem);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+}
+
+h2 {
+  font-size: clamp(2rem, 4.5vw, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+p {
+  font-size: clamp(1rem, 1.65vw, 1.3125rem);
+  text-wrap: pretty;
+}
+
+.equation {
+  font-family: var(--font-mono);
+  font-size: min(3.7vw, 2.8rem);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+}
+
+small {
+  display: block;
+  font: 500 clamp(0.625rem, 1.35vw, 0.875rem) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: normal;
+}
+
+.rotate-enter-active {
+  transition: opacity 320ms, transform 320ms;
+}
+
+.rotate-enter-from {
+  transform: translateY(0.16em);
+  opacity: 0;
+}
+
+@media (width < 40rem) {
+  h1 {
+    font-size: min(12vw, 4.125rem);
+  }
+
+  .equation {
+    font-size: 5.7vw;
+  }
+}
+</style>

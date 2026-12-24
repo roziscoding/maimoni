@@ -6,6 +6,6 @@
     icon="i-lucide-coins"
     title="Nenhuma moeda ativa"
     description="Itens e gastos são registrados em uma moeda. Adicione uma moeda nas configurações para começar."
-    :actions="[{ label: 'Abrir configurações', color: 'neutral', variant: 'outline', to: '/settings' }]"
+    :actions="[{ label: 'Abrir configurações', color: 'neutral', variant: 'outline', to: '/app/settings' }]"
   />
 </template>

@@ -2,6 +2,8 @@
 @import "@nuxt/ui";
 
 @theme {
+  /* Maimoni yellow. Use for small highlights on either theme. */
+  --color-maimoni: #f6cd42;
   --font-sans: 'Inter', sans-serif;
   --font-mono: 'Geist Mono', monospace;
   /* Only for the "Continue with Google" button, whose typeface Google prescribes. */

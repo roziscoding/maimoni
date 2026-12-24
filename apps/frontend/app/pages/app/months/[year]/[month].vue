@@ -55,7 +55,7 @@ async function confirmDelete() {
     await removeMonth()
     confirmingDelete.value = false
     toast.add({ title: `${title} excluído`, color: 'neutral', icon: 'i-lucide-trash-2' })
-    await navigateTo('/')
+    await navigateTo('/app')
   }
   catch (err) {
     toast.add({ title: 'Não foi possível excluir o mês', description: errorMessage(err), color: 'error', icon: 'i-lucide-circle-alert' })

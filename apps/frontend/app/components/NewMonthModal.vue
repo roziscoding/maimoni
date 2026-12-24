@@ -42,7 +42,7 @@ async function submit(event: FormSubmitEvent<NewMonth>) {
     await $fetch<MonthDetail>('/api/months', { method: 'POST', body: event.data })
     await refreshNuxtData('months')
     open.value = false
-    await navigateTo(`/months/${year}/${month}`)
+    await navigateTo(`/app/months/${year}/${month}`)
   }
   catch (error) {
     toast.add({ title: 'Não foi possível criar o mês', description: errorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })
@@ -72,7 +72,7 @@ async function submit(event: FormSubmitEvent<NewMonth>) {
           variant="subtle"
           icon="i-lucide-calendar-x"
           :title="`${monthLabel(state.year, state.month)} já existe`"
-          :actions="[{ label: 'Abrir', color: 'neutral', variant: 'outline', to: `/months/${state.year}/${state.month}`, onClick: () => (open = false) }]"
+          :actions="[{ label: 'Abrir', color: 'neutral', variant: 'outline', to: `/app/months/${state.year}/${state.month}`, onClick: () => (open = false) }]"
         />
 
         <UFormField name="source" label="Itens">

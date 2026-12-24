@@ -380,7 +380,7 @@ async function leave() {
               </p>
             </div>
             <div class="flex justify-end">
-              <UButton :label="monthExists || monthCreated ? 'Registrar um gasto' : 'Abrir o maimoni'" autofocus to="/" />
+              <UButton :label="monthExists || monthCreated ? 'Registrar um gasto' : 'Abrir o maimoni'" autofocus to="/app" />
             </div>
           </section>
         </Transition>

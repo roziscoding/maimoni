@@ -2,7 +2,7 @@
   "name": "maimoni",
   "short_name": "maimoni",
   "lang": "pt-BR",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#000000",

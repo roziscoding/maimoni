@@ -30,5 +30,5 @@ export async function requestPasswordReset(email: string) {
 
 /** Where to go after sign in: the `redirect` query value when it is a path on this site, otherwise home. */
 export function redirectTarget(value: unknown) {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/login') ? value : '/'
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/login') ? value : '/app'
 }

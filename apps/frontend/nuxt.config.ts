@@ -6,6 +6,7 @@ const appleTouchIcon = `data:image/png;base64,${readFileSync(new URL('./app/asse
 
 export default defineNuxtConfig({
   modules: ['@nuxt/ui'],
+  colorMode: { preference: 'system' },
   ssr: false,
   css: ['~/assets/css/main.css'],
   devtools: { enabled: false },

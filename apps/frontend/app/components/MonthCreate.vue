@@ -17,7 +17,7 @@ async function create(source: NonNullable<CreateMonth['source']>) {
   try {
     await $fetch<MonthDetail>('/api/months', { method: 'POST', body: { year: props.year, month: props.month, source, mainCurrency: mainCurrency.value } satisfies CreateMonth })
     await refreshNuxtData('months')
-    await navigateTo(`/months/${props.year}/${props.month}`)
+    await navigateTo(`/app/months/${props.year}/${props.month}`)
   }
   catch (error) {
     toast.add({ title: 'Não foi possível criar o mês', description: errorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })

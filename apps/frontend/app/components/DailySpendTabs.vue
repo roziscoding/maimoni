@@ -17,7 +17,7 @@ const selected = computed({
     if (view === props.view)
       return
     navigateTo({
-      path: '/',
+      path: '/app',
       query: { ...(route.query.mes ? { mes: route.query.mes } : {}), view },
     })
   },

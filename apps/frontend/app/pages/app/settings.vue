@@ -23,7 +23,7 @@ async function clearData() {
     clearNuxtData()
     await refreshNuxtData()
     toast.add({ title: 'Dados apagados', description: 'Todos os meses e o template foram apagados.', color: 'neutral', icon: 'i-lucide-trash-2' })
-    await navigateTo('/')
+    await navigateTo('/app')
   }
   catch (err) {
     toast.add({ title: 'Não foi possível apagar os dados', description: errorMessage(err), color: 'error', icon: 'i-lucide-circle-alert' })
