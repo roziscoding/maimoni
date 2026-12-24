@@ -148,9 +148,13 @@ class _ConflictCard extends StatelessWidget {
       ConflictKind.deleted => 'Você excluiu aqui, mas mudou em outro lugar. Foi mantido.',
       ConflictKind.rejected => conflict.message!,
     };
-    // The expression goes with the amount, which already says what it comes to.
+    final lost = (jsonDecode(conflict.lost) as Json).keys;
     final fields = [
-      for (final field in (jsonDecode(conflict.lost) as Json).keys)
+      // Something new that was refused is gone from here as a whole, so all it had is shown.
+      for (final field in lost.isEmpty && conflict.kind == ConflictKind.rejected
+          ? [for (final group in conflict.type.groups) ...group].where((field) => mine[field] != null && field != 'needsReview')
+          : lost)
+        // The expression goes with the amount, which already says what it comes to.
         if (field != 'expression') field,
     ];
     final mineLabel = conflict.kind == ConflictKind.deleted ? 'Excluir mesmo assim' : 'Usar o meu';

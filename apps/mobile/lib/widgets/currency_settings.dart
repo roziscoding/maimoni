@@ -89,10 +89,9 @@ class _CurrencySettingsState extends State<CurrencySettings> {
   }
 
   void _open(Currency currency) {
-    /// Closes the sheet when [change] failed: the message about it shows under the sheet.
     Future<bool> closing(BuildContext sheet, Future<bool> change) async {
       final changed = await change;
-      if (!changed && sheet.mounted) Navigator.of(sheet).pop();
+      if (!changed && sheet.mounted) closeFailedSheet(sheet);
       return changed;
     }
 

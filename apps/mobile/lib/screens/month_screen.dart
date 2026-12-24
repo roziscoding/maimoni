@@ -70,8 +70,13 @@ class _MonthScreenState extends State<MonthScreen> with SingleTickerProviderStat
       return;
     }
     // Both changed. As with any other edit, the one from elsewhere stays and this one is offered.
-    _syncNote();
-    await AccountRepository.instance.leaveForReview(widget.year, widget.month, patch);
+    try {
+      await AccountRepository.instance.leaveForReview(widget.year, widget.month, patch);
+    } catch (err) {
+      // What was typed stays in the field.
+      return toast('Não foi possível salvar', description: errorMessage(err), tone: ToastTone.error);
+    }
+    if (mounted) _syncNote();
   }
 
   Future<void> _confirmDelete() async {

@@ -214,6 +214,8 @@ class _CloudAccount extends StatelessWidget {
 
   /// Offers to keep using the app without an account, with a copy of the account's data.
   Future<void> _signOut(BuildContext context) async {
+    if (accountOverride == null) await AccountRepository.instance.recount();
+    if (!context.mounted) return;
     // In this order: sending can leave something to review.
     if (!await _settleUnsent(context) || !context.mounted) return;
     if (!await _settleConflicts(context) || !context.mounted) return;
@@ -745,8 +747,7 @@ class _ClearDataFormState extends State<_ClearDataForm> {
       await repository.clearData();
       if (mounted) Navigator.of(context).pop(true);
     } catch (err) {
-      // The message shows under the sheet, so the sheet goes.
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeFailedSheet(context);
       toast('Não foi possível apagar os dados', description: errorMessage(err), tone: ToastTone.error);
     }
   }

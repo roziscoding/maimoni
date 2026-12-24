@@ -20,6 +20,9 @@ class AccountRates implements LocalRates {
   /// When each base was last asked of the server, whatever the answer.
   final _askedAt = <Currency, DateTime>{};
 
+  /// Bases the server didn't answer for the last time it was asked: what is stored for them is stale.
+  final _failed = <Currency>{};
+
   /// The stored rates at once, asking for new ones behind them; the server's when none are stored.
   @override
   Future<LiveRates> get(Currency base) async {
@@ -36,9 +39,10 @@ class AccountRates implements LocalRates {
     try {
       return await _fetch(base);
     } on ApiException {
+      _failed.add(base);
       final stored = await _stored(base);
       if (stored == null) rethrow;
-      return LiveRates(base: base, rates: stored.rates, source: RateSource.cache, fetchedAt: stored.fetchedAt, stale: true);
+      return stored;
     }
   }
 
@@ -48,12 +52,14 @@ class AccountRates implements LocalRates {
       await _fetch(base);
       onRefreshed();
     } catch (_) {
-      // What is stored keeps being served.
+      // What is stored keeps being served, as stale.
+      _failed.add(base);
     }
   }
 
   Future<LiveRates> _fetch(Currency base) async {
     final rates = await Api.instance.liveRates(base: base);
+    _failed.remove(base);
     await _db.into(_db.storedRates).insertOnConflictUpdate(
           StoredRate(base: base.code, rates: jsonEncode(ratesToJson(rates.rates)), source: rates.source.code, fetchedAt: rates.fetchedAt),
         );
@@ -63,7 +69,7 @@ class AccountRates implements LocalRates {
   Future<LiveRates?> _stored(Currency base) async {
     final row = await (_db.select(_db.storedRates)..where((row) => row.base.equals(base.code))).getSingleOrNull();
     if (row == null) return null;
-    final source = RateSource.parse(row.source);
+    final source = _failed.contains(base) ? RateSource.cache : RateSource.parse(row.source);
     return LiveRates(base: base, rates: ratesFromJson(jsonDecode(row.rates)), source: source, fetchedAt: row.fetchedAt, stale: source == RateSource.cache);
   }
 }

@@ -551,6 +551,8 @@ class LocalRepository implements Repository {
   }
 
   /// Writes a whole record over the one with its id, or adds it, with none of the rules an edit goes through.
+  ///
+  /// Written as companions: updating with a row leaves its null columns as they were.
   Future<void> putRecord(RecordType type, Json json) async {
     switch (type) {
       case RecordType.month:
@@ -564,7 +566,7 @@ class LocalRepository implements Repository {
               activeDay: month.activeDay,
               note: month.note,
               createdAt: month.createdAt,
-            ));
+            ).toCompanion(false));
       case RecordType.monthItem:
         final item = MonthItem.fromJson(json);
         final old = await (db.select(db.monthItems)..where((row) => row.id.equals(item.id))).getSingleOrNull();
@@ -583,7 +585,7 @@ class LocalRepository implements Repository {
               needsReview: item.needsReview,
               position: item.position,
               createdAt: old?.createdAt ?? _now(),
-            ));
+            ).toCompanion(false));
       case RecordType.dailySpend:
         final spend = DailySpend.fromJson(json);
         await db.into(db.dailySpends).insertOnConflictUpdate(DailySpendRow(
@@ -595,7 +597,7 @@ class LocalRepository implements Repository {
               expression: spend.expression,
               note: spend.note,
               createdAt: spend.createdAt,
-            ));
+            ).toCompanion(false));
       case RecordType.templateItem:
         final item = TemplateItem.fromJson(json);
         final old = await (db.select(db.templateItems)..where((row) => row.id.equals(item.id))).getSingleOrNull();
@@ -609,7 +611,7 @@ class LocalRepository implements Repository {
               variable: item.variable,
               position: item.position,
               createdAt: old?.createdAt ?? _now(),
-            ));
+            ).toCompanion(false));
     }
   }
 

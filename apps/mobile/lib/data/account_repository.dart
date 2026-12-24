@@ -75,7 +75,9 @@ class AccountRepository extends ChangeNotifier implements Repository {
 
   Future<int> _outboxCount() => _db.outbox.count().getSingle();
 
-  Future<void> _count({bool? stalled}) async {
+  /// Brings [pending] and [conflicts] up to date with what is stored. They are zero until the first
+  /// read, so whoever is about to delete the copy asks for this first.
+  Future<void> recount({bool? stalled}) async {
     _pending = await _outboxCount();
     _conflicts = await _db.conflicts.count().getSingle();
     _stalled = _pending > 0 && (stalled ?? _stalled);
@@ -112,10 +114,10 @@ class AccountRepository extends ChangeNotifier implements Repository {
     final owner = await _storedOwner();
     if (owner != null && owner == session.userId) {
       _owner = owner;
-      return _count();
+      return recount();
     }
     // Before asking the server: signing out has to know of edits left here even if it never answers.
-    await _count();
+    await recount();
     await _exclusive(() async {
       final token = session.token;
       final snapshot = await _snapshot();
@@ -131,10 +133,14 @@ class AccountRepository extends ChangeNotifier implements Repository {
       if (session.token != token) throw ApiException('A sessão terminou.');
       // With edits of this same account still here, the copy stays until they are sent, and is
       // replaced right after.
-      _stale = !await _apply(snapshot);
-      await session.setUserId(userId);
+      final applied = await _apply(snapshot);
+      // Again, and with nothing to wait for before both are set: a session that ended meanwhile must
+      // not leave its user behind for the next one, which would open this copy as its own.
+      if (session.token != token) throw ApiException('A sessão terminou.');
+      _stale = !applied;
       _owner = userId;
-      await _count();
+      await session.setUserId(userId);
+      await recount();
     });
     if (_pending > 0) _push();
   }
@@ -268,10 +274,10 @@ class AccountRepository extends ChangeNotifier implements Repository {
         }
       }
       if (failure != null) throw failure;
-      await _count(stalled: false);
+      await recount(stalled: false);
     } catch (_) {
       if (_owner != null) {
-        await _count(stalled: true);
+        await recount(stalled: true);
         _tryLater();
       }
       rethrow;
@@ -330,7 +336,12 @@ class AccountRepository extends ChangeNotifier implements Repository {
         final fields = changedFields(type, const {}, sent);
         answer = (await Api.instance.request('POST', _collection(entry), body: {...fields, 'id': recordId})).data;
       } else {
-        final body = {...changedFields(type, base!, sent), 'version': ?await _version(recordId)};
+        final body = {
+          ...changedFields(type, base!, sent),
+          'version': ?await _version(recordId),
+          // The path only has the date, and another month may have it by now.
+          if (type == RecordType.month) 'id': recordId,
+        };
         final data = (await Api.instance.request('PATCH', _path(entry), body: body)).data as Json;
         answer = type == RecordType.month ? data['month'] : data;
       }
@@ -347,17 +358,16 @@ class AccountRepository extends ChangeNotifier implements Repository {
     }
   }
 
-  /// The server's record as it fits here. The server finds a month by its date, so one deleted and
-  /// made again elsewhere answers under an id the copy doesn't have: the ids here are kept until a
-  /// snapshot brings the new month.
+  /// The server's record as it fits here. Items and spends are sent to a month by its date, so one
+  /// deleted and made again elsewhere takes them under an id the copy doesn't have: they stay in the
+  /// month here until a snapshot brings the new one.
   Future<Json> _place(OutboxRow entry, Json theirs) async {
     final record = entry.type.normalize(theirs);
-    if (entry.type == RecordType.templateItem) return record;
-    final field = entry.type == RecordType.month ? 'id' : 'monthId';
+    if (entry.type != RecordType.monthItem && entry.type != RecordType.dailySpend) return record;
     final month = await (_db.select(_db.months)..where((row) => row.year.equals(entry.year!) & row.month.equals(entry.month!))).getSingleOrNull();
-    if (month == null || month.id == record[field]) return record;
+    if (month == null || month.id == record['monthId']) return record;
     _stale = true;
-    return {...record, field: month.id};
+    return {...record, 'monthId': month.id};
   }
 
   /// Takes [theirs] as the server's record and puts the edits made here since [base] on top of it.
@@ -469,7 +479,7 @@ class AccountRepository extends ChangeNotifier implements Repository {
           mine: jsonEncode({...?current, ...edit}),
           lost: jsonEncode(edit),
         ));
-    await _count();
+    await recount();
   }
 
   /// The edits that lost to the server, oldest first, each with the record as it is now.
@@ -499,7 +509,7 @@ class AccountRepository extends ChangeNotifier implements Repository {
   /// Leaves the record as the server has it.
   Future<void> dismiss(ConflictRow conflict) async {
     await _removeConflict(conflict.id);
-    await _count();
+    await recount();
   }
 
   Future<void> _removeConflict(int id) => (_db.delete(_db.conflicts)..where((row) => row.id.equals(id))).go();
@@ -510,7 +520,7 @@ class AccountRepository extends ChangeNotifier implements Repository {
   Future<T> _write<T>(Future<T> Function() body) async {
     await _ready();
     final result = await _db.transaction(body);
-    await _count();
+    await recount();
     _push();
     return result;
   }

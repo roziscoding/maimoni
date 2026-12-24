@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -88,6 +89,22 @@ void main() {
 
     expect(find.text('Novo mês'), findsNothing);
     expect(find.text('Abrir'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a session that ends while the month is created keeps the screen that took over', (tester) async {
+    await openSheet(tester);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    Api.instance.httpClient = MockClient((request) async {
+      // What the app does with a 401: the whole stack goes for the welcome screen.
+      unawaited(navigator.pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const Text('Bem-vindo')), (_) => false));
+      return json({'error': 'Unauthorized'}, status: 401);
+    });
+
+    await tester.tap(find.text('Criar do template'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bem-vindo'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

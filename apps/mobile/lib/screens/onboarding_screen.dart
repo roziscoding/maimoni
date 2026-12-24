@@ -106,8 +106,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// Signs out and deletes the copy already made on the device. One with edits left to send or
   /// review stays: the next sign in sends them, or asks about them when it is another account's.
-  void _signOut() {
+  Future<void> _signOut() async {
     final account = AccountRepository.instance;
+    if (accountOverride == null) await account.recount();
     final empty = account.pending == 0 && account.conflicts == 0;
     signOut();
     if (empty && accountOverride == null) unawaited(account.discard());

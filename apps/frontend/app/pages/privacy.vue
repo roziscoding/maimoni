@@ -64,8 +64,9 @@ const CONTACT = 'privacidade@roz.ninja'
       <p>
         O app também guarda no aparelho uma cópia dos meses, itens, gastos, template e moedas, para
         funcionar sem internet. Ela fica fora do backup do iCloud e do Google e é apagada quando você
-        sai da conta. Se a sessão expirar ou for encerrada em outro aparelho, a cópia continua ali até
-        alguém entrar de novo ou o app ser desinstalado.
+        sai da conta em Ajustes. Se a sessão expirar, for encerrada em outro aparelho ou se você sair
+        durante a configuração inicial com algo ainda não enviado, a cópia continua ali até alguém
+        entrar de novo ou o app ser desinstalado.
       </p>
       <p>
         Esses dados servem só para o maimoni funcionar: entrar na conta, mostrar seus meses e enviar

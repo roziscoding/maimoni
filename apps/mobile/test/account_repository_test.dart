@@ -139,6 +139,8 @@ class _Server {
 
   http.Response _change(http.Request request, Json record, Json body, Object Function() answer) {
     final expected = body.remove('version') ?? int.tryParse(request.url.queryParameters['version'] ?? '');
+    final id = body.remove('id');
+    if (id != null && id != record['id']) return json({'error': 'Month not found'}, status: 404);
     if (expected != null && expected != record['version']) return json({'error': 'conflict', 'current': record}, status: 409);
     if (request.method == 'DELETE') return http.Response('', 204);
     change(record, body);
@@ -379,7 +381,7 @@ void main() {
     });
   });
 
-  test('a month deleted and made again elsewhere takes the edits made offline', () async {
+  test('a month deleted and made again elsewhere takes the spends made offline, not the edits to the old one', () async {
     server.offline = true;
     final spend = await account.addSpend(2026, 10, {'day': 3, 'amount': 12.5});
     await account.updateMonth(2026, 10, {'activeDay': 4});
@@ -395,9 +397,37 @@ void main() {
     }
 
     expect(server.spends.values.single, allOf(containsPair('amount', 15), containsPair('monthId', 'm2')));
-    expect(server.month, containsPair('activeDay', 4));
+    expect(server.month, containsPair('activeDay', null));
     expect((await october()).spends.single.amount, 15);
-    expect(account.conflicts, 0);
+    expect(jsonDecode((await account.conflictList()).single.conflict.lost), {'activeDay': 4});
+  });
+
+  test('a value the server emptied is emptied here too', () async {
+    server.change(server.month, {'note': 'antiga'});
+    await account.sync();
+    server.offline = true;
+    await account.updateMonth(2026, 10, {'note': 'a minha'});
+    server
+      ..change(server.month, {'note': null})
+      ..offline = false;
+
+    await account.updateMonth(2026, 10, {'activeDay': 4});
+    await sent();
+
+    expect((await october()).month.note, isNull);
+    expect(account.conflicts, 1);
+  });
+
+  test('rates are stale from the moment the server can\'t be asked for new ones', () async {
+    expect((await account.liveRates(base: Currency.eur)).stale, isFalse);
+    server.offline = true;
+    expect((await account.liveRates(base: Currency.eur)).stale, isTrue);
+
+    expect((await october()).rates?.stale, isTrue);
+
+    server.offline = false;
+    await account.liveRates(base: Currency.eur);
+    expect((await october()).rates?.stale, isFalse);
   });
 
   test('an edit in a month deleted elsewhere goes to the list, and the month leaves the device', () async {
@@ -437,13 +467,19 @@ void main() {
   test('discarding deletes the copy at once, even with a request on its way', () async {
     server.snapshotGate = Completer();
     final syncing = account.sync();
+    while (!server.requests.skip(1).contains('GET /sync/snapshot')) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
 
     await account.discard();
 
     expect(await db.select(db.months).get(), isEmpty);
     server.snapshotGate!.complete();
     await syncing;
-    await account.reset();
+    // The snapshot was written back, and is deleted once more.
+    while ((await db.select(db.months).get()).isNotEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
   });
 
   test('a proxy error while the server is down does not throw edits away', () async {
@@ -553,6 +589,33 @@ void main() {
       await expectLater(account.months(), throwsA(isA<ApiException>()));
 
       expect(account.pending, 1);
+    });
+
+    test('that ends while its copy is being written does not leave its user for the next one', () async {
+      Session.instance.clear();
+      account.detach();
+      await account.discard();
+      Session.instance.setToken('t2');
+      server
+        ..requests.clear()
+        ..snapshotGate = Completer();
+      final opening = expectLater(account.months(), throwsA(isA<ApiException>()));
+      while (server.requests.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      // Something else has the database, so the copy waits to be written.
+      final busy = Completer<void>();
+      final other = db.transaction(() => busy.future);
+      server.snapshotGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      Session.instance.clear(expired: true);
+      account.detach();
+      busy.complete();
+      await other;
+      await opening;
+
+      expect(Session.instance.userId, isNull);
     });
 
     test('of another account asks before dropping what was left, and never sends it', () async {
