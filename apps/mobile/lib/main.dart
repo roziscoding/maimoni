@@ -147,6 +147,8 @@ class _MaimoniAppState extends State<MaimoniApp> {
       _account.detach();
       MonthsStore.instance.reset();
       CurrenciesStore.instance.reset();
+      // One left from before could act on the data of whoever comes next, such as undoing a closed day.
+      messengerKey.currentState?.clearSnackBars();
       if (Session.instance.expired) toast('Sua sessão expirou', description: 'Entre de novo.');
     }
     // The setup ends on a screen of its own, which opens the app when its button is tapped.

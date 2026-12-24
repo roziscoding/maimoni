@@ -17,6 +17,7 @@ import 'package:maimoni/screens/today_screen.dart';
 import 'package:maimoni/screens/welcome_screen.dart';
 import 'package:maimoni/state/months_store.dart';
 import 'package:maimoni/state/session.dart';
+import 'package:maimoni/state/toast.dart';
 
 http.Response json(Object? body, {int status = 200, Map<String, String> headers = const {}}) =>
     http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json', ...headers});
@@ -105,6 +106,27 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(find.text('Sua sessão expirou'), findsNothing);
     expect(requests, contains('/api/sessions/current'));
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a message with an action goes away in its time, and with the session', (tester) async {
+    await open(tester);
+    void show() => toast('Dia 3 fechado', duration: const Duration(seconds: 10), actionLabel: 'Desfazer', onAction: () {});
+
+    show();
+    await tester.pumpAndSettle();
+    expect(find.text('Desfazer'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Desfazer'), findsNothing);
+
+    show();
+    await tester.pumpAndSettle();
+    Session.instance.signOut();
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(find.text('Desfazer'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
   });
