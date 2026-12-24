@@ -62,6 +62,7 @@ Every route below except `/api/health`, `/api/sign-in-providers`, `/api/password
 
 - **Versions:** months, month items, daily spends and template items have a `version` that goes up on every update, whoever makes it.
   - A PATCH takes the version it was made on as `version` in the body, and a DELETE as `?version=`. When the record changed since, nothing is written and the answer is `409 VersionConflict` (`{ error, current }`), with the whole record as it is now.
+  - A month's PATCH also takes the month's `id`, since the path only has its date: when that date is another month's by now, it answers 404.
   - Without a version the write always applies, which is what the web does. Deleting a month takes none.
   - A month's version doesn't change with its items and spends. Reordering, promoting an item and deleting a template item raise the versions of the other records they touch.
 - **Client ids:** the POSTs of template items, month items and daily spends take an optional `id` (a UUID). Sending one again answers the record it created, with 200, and changes nothing. An id that belongs to something else answers 409 without `current`.

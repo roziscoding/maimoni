@@ -86,6 +86,18 @@ test('a month refuses an edit made on an older version, answering the month', as
   expect(body.current).toEqual(closed.month)
 })
 
+test('an edit made on a month since deleted does not land on the one created again in its place', async () => {
+  const { body: { month: { id } } } = await request<MonthDetail>('GET', month)
+  await request('DELETE', month)
+  await request('POST', '/months', { year: 2026, month: 10, mainCurrency: 'BRL' })
+
+  expect((await request('PATCH', month, { lockedRates: { USD: 1.1 }, id, version: 1 })).status).toBe(404)
+
+  const { body } = await request<MonthDetail>('GET', month)
+  expect(body.month.lockedRates).toEqual({})
+  expect((await request('PATCH', month, { activeDay: 4, id: body.month.id, version: 1 })).status).toBe(200)
+})
+
 test('the snapshot has everything the user keeps, with versions, and nothing of anyone else', async () => {
   await request('POST', `${month}/spends`, { day: 3, amount: 12.5 })
   await request('PATCH', month, { activeDay: 4 })

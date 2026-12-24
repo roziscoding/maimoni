@@ -269,6 +269,11 @@ export const updateMonthSchema = z.object({
   activeDay: z.number().int().min(1).max(32).nullable().optional(),
   note: z.string().trim().max(2000).nullable().optional(),
   version: version.optional(),
+  /**
+   * The month the edit was made on. The path only has its date, so one deleted and created again
+   * answers there too, perhaps in another main currency; with another id it answers 404 instead.
+   */
+  id: id.optional(),
 })
 export type UpdateMonth = z.input<typeof updateMonthSchema>
 
