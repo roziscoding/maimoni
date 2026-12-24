@@ -2,6 +2,7 @@
   "name": "maimoni",
   "short_name": "maimoni",
   "lang": "pt-BR",
+  "id": "/",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
