@@ -1,8 +1,11 @@
 import '../api/client.dart';
 import '../api/models.dart';
 import '../state/local_mode.dart';
+import '../state/toast.dart';
+import 'account_repository.dart';
 
-/// Where the user's data is read and written: the server ([Api]) or the device.
+/// Where the user's data is read and written: the device, on its own or as a copy of an account's
+/// ([AccountRepository]), or the server directly ([Api]).
 ///
 /// Failures are thrown as [ApiException], whichever the implementation, so callers handle both the same.
 abstract interface class Repository {
@@ -52,5 +55,22 @@ abstract interface class Repository {
   Future<void> clearData();
 }
 
-/// The repository the app works with: the device's in the local mode, the server's otherwise.
-Repository get repository => LocalMode.instance.active ? LocalMode.instance.repository : Api.instance;
+/// Brings the account's data from the server, for a screen the person pulled down to refresh, which
+/// then reads it. Without a connection it says so and the screen keeps what the device has.
+Future<void> refreshFromServer() async {
+  if (repository != AccountRepository.instance) return;
+  try {
+    await AccountRepository.instance.sync();
+  } catch (err) {
+    toast('Não foi possível atualizar', description: errorMessage(err), tone: ToastTone.error);
+  }
+}
+
+/// Takes the place of [AccountRepository] in the preview and in the tests of screens, whose fake
+/// server answers each read and write ([Api]). `null` in the app.
+Repository? accountOverride;
+
+/// The repository the app works with: the device's data in the local mode, the device's copy of the
+/// account's data otherwise.
+Repository get repository =>
+    LocalMode.instance.active ? LocalMode.instance.repository : accountOverride ?? AccountRepository.instance;

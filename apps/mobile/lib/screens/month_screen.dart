@@ -151,11 +151,11 @@ class _MonthScreenState extends State<MonthScreen> with SingleTickerProviderStat
               ? TabBarView(
                   controller: _tabs,
                   children: [
-                    RefreshIndicator(onRefresh: _controller.load, child: _overview(context, data, summary)),
-                    RefreshIndicator(onRefresh: _controller.load, child: _items(context, data, summary)),
+                    RefreshIndicator(onRefresh: _controller.refresh, child: _overview(context, data, summary)),
+                    RefreshIndicator(onRefresh: _controller.refresh, child: _items(context, data, summary)),
                   ],
                 )
-              : RefreshIndicator(onRefresh: _controller.load, child: _missing(context)),
+              : RefreshIndicator(onRefresh: _controller.refresh, child: _missing(context)),
         );
       },
     );

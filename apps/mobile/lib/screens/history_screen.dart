@@ -102,7 +102,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 : title,
           ),
           body: RefreshIndicator(
-            onRefresh: _controller.load,
+            onRefresh: _controller.refresh,
             child: ListView(
               // A short list still takes the pull that reloads it.
               physics: const AlwaysScrollableScrollPhysics(),

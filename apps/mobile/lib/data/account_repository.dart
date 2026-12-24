@@ -114,6 +114,8 @@ class AccountRepository extends ChangeNotifier implements Repository {
       _owner = owner;
       return _count();
     }
+    // Before asking the server: signing out has to know of edits left here even if it never answers.
+    await _count();
     await _exclusive(() async {
       final token = session.token;
       final snapshot = await _snapshot();

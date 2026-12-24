@@ -470,6 +470,15 @@ void main() {
       expect(server.items['i1'], containsPair('paid', true));
     });
 
+    test('that can\'t reach the server still counts what was left, so signing out asks about it', () async {
+      await leaveUnsent();
+      server.offline = true;
+
+      await expectLater(account.months(), throwsA(isA<ApiException>()));
+
+      expect(account.pending, 1);
+    });
+
     test('of another account asks before dropping what was left, and never sends it', () async {
       await leaveUnsent();
       server.userId = 'u2';
