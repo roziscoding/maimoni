@@ -158,7 +158,8 @@ class _TemplateScreenState extends State<TemplateScreen> {
 
   Future<void> _add(Json body) async {
     final created = await _persist(() => _api.addTemplateItem(body));
-    if (created != null) _setItems((list) => [...list, created]);
+    // A sync can reload the template with the new item in it before the write answers.
+    if (created != null) _setItems((list) => [for (final item in list) if (item.id != created.id) item, created]);
   }
 
   Future<void> _remove(String id) async {

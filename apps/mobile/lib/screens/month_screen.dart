@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api/client.dart';
 import '../api/models.dart';
+import '../data/account_repository.dart';
 import '../domain/summary.dart';
 import '../format.dart';
 import '../state/currencies_store.dart';
@@ -47,17 +48,30 @@ class _MonthScreenState extends State<MonthScreen> with SingleTickerProviderStat
     });
   }
 
+  /// The month's note when the field was last filled with it: what an edit in progress started from.
+  String _shownNote = '';
+
   void _syncNote() {
-    final value = _controller.data?.month.note ?? '';
-    if (!_noteFocus.hasFocus && _note.text != value) _note.text = value;
+    if (_noteFocus.hasFocus) return;
+    _shownNote = _controller.data?.month.note ?? '';
+    if (_note.text != _shownNote) _note.text = _shownNote;
   }
 
-  void _saveNote() {
+  Future<void> _saveNote() async {
     final data = _controller.data;
     if (data == null) return;
     final value = _note.text.trim();
-    final note = value.isEmpty ? null : value;
-    if (note != data.month.note) _controller.updateMonth({'note': note});
+    final stored = data.month.note ?? '';
+    // Nothing was typed, but a sync may have changed the note while the field had the focus.
+    if (value == _shownNote || value == stored) return _syncNote();
+    final patch = {'note': value.isEmpty ? null : value};
+    if (stored == _shownNote) {
+      await _controller.updateMonth(patch);
+      return;
+    }
+    // Both changed. As with any other edit, the one from elsewhere stays and this one is offered.
+    _syncNote();
+    await AccountRepository.instance.leaveForReview(widget.year, widget.month, patch);
   }
 
   Future<void> _confirmDelete() async {

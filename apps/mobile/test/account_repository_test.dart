@@ -24,6 +24,9 @@ class _Server {
   /// Answers to lose: the request is carried out, but the app never hears of it.
   int dropped = 0;
 
+  /// Whether the month was deleted, with everything in it.
+  bool deleted = false;
+
   /// Answers 500 to every request about this record.
   String? broken;
 
@@ -88,7 +91,7 @@ class _Server {
         ],
         'template': [...template.values],
         'months': [
-          {...month, 'items': [...items.values], 'spends': [...spends.values]},
+          if (!deleted) {...month, 'items': [...items.values], 'spends': [...spends.values]},
         ],
       });
       await snapshotGate?.future;
@@ -97,6 +100,7 @@ class _Server {
     if (path == '/rates/live') {
       return json({'base': 'EUR', 'rates': {'BRL': 6}, 'source': 'frankfurter', 'fetchedAt': '2026-10-01T00:00:00.000Z', 'stale': false});
     }
+    if (deleted && path.startsWith(_path)) return notFound;
     final body = request.body.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Json;
     if (path == _path) return _change(request, month, body, () => {'month': month, 'items': [], 'spends': [], 'rates': null, 'rateError': null});
     final segments = path.split('/');
@@ -181,6 +185,22 @@ void main() {
 
     expect(detail.items.single.name, 'Aluguel');
     expect((await account.template()).items.single.name, 'Aluguel');
+  });
+
+  test('the session read from the device says whose the copy is, and its rates are there offline', () async {
+    await october();
+    server.offline = true;
+    account.detach();
+    // What a new start does, with only what was stored to go by.
+    final token = Session.instance.token;
+    await Session.instance.setUserId(null);
+    FlutterSecureStorage.setMockInitialValues({'session_token': token!, 'session_user_id': 'u1'});
+    await Session.instance.load();
+
+    final detail = await october();
+
+    expect(detail.rates?.rates[Currency.brl], 6);
+    expect(detail.rateError, isNull);
   });
 
   test('after signing in, the first read waits for the server and fails without it', () async {
@@ -380,6 +400,17 @@ void main() {
     expect(account.conflicts, 0);
   });
 
+  test('an edit in a month deleted elsewhere goes to the list, and the month leaves the device', () async {
+    server.deleted = true;
+
+    await account.updateItem(2026, 10, 'i1', {'paid': true});
+    while ((await account.months()).isNotEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+
+    expect(account.conflicts, 1);
+  });
+
   test('an edit the server fails on does not hold the others', () async {
     server.offline = true;
     await account.updateItem(2026, 10, 'i1', {'paid': true});
@@ -466,6 +497,17 @@ void main() {
 
       expect((await rent()).paid, isTrue);
       await account.sync();
+
+      expect(server.items['i1'], containsPair('paid', true));
+    });
+
+    test('of the same account brings what changed meanwhile, once what was left is sent', () async {
+      await leaveUnsent();
+      server.change(server.template['t1']!, {'name': 'Aluguel novo'});
+
+      while ((await account.template()).items.single.name != 'Aluguel novo') {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
 
       expect(server.items['i1'], containsPair('paid', true));
     });

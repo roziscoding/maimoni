@@ -9,6 +9,7 @@ import '../data/account_repository.dart';
 import '../data/database.dart';
 import '../data/records.dart';
 import '../format.dart';
+import '../state/session.dart';
 import '../state/toast.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -81,6 +82,8 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
       final entries = await _account.conflictList();
       if (mounted) setState(() => _entries = entries);
     } catch (err) {
+      // The session ended under this page, which has a message of its own.
+      if (!mounted || !Session.instance.signedIn) return;
       toast('Não foi possível carregar', description: errorMessage(err), tone: ToastTone.error);
     }
   }

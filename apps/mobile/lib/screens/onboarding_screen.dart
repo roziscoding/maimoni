@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../api/auth.dart';
 import '../api/client.dart';
 import '../api/models.dart';
+import '../data/account_repository.dart';
 import '../data/repository.dart';
 import '../domain/expression.dart';
 import '../domain/summary.dart';
@@ -99,6 +102,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// Signs out and deletes the copy already made on the device, unless there are edits in it, which
+  /// can only be another account's or from before a session that expired.
+  void _signOut() {
+    final account = AccountRepository.instance;
+    final empty = account.pending == 0 && account.conflicts == 0;
+    signOut();
+    if (empty && accountOverride == null) unawaited(account.discard());
   }
 
   Future<void> _load() async {
@@ -395,7 +407,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             if (_step != _Step.done)
               LocalMode.instance.active
                   ? TextButton(onPressed: _busy ? null : LocalMode.instance.leave, child: const Text('Voltar ao início'))
-                  : TextButton(onPressed: _busy ? null : signOut, child: const Text('Sair')),
+                  : TextButton(onPressed: _busy ? null : _signOut, child: const Text('Sair')),
             const SizedBox(width: 8),
           ],
         ),

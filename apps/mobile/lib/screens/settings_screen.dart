@@ -261,7 +261,11 @@ class _CloudAccount extends StatelessWidget {
           leading: Icon(LucideIcons.download, size: 20, color: palette.muted),
           title: const Text('Exportar dados'),
           subtitle: const Text('Salve uma cópia em arquivo, para guardar ou levar para outro aparelho.'),
-          onTap: () => _export(Api.instance.exportData),
+          onTap: () => _export(() async {
+            // The file comes from the server, so it has to have what is on screen first.
+            if (AccountRepository.instance.pending > 0) await AccountRepository.instance.sync();
+            return Api.instance.exportData();
+          }),
         ),
         const RowDivider(indent: 56),
         ListTile(

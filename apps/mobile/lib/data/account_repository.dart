@@ -129,8 +129,9 @@ class AccountRepository extends ChangeNotifier implements Repository {
         await _clear();
       }
       if (session.token != token) throw ApiException('A sessão terminou.');
-      // With edits of this same account still here, the copy stays until they are sent.
-      await _apply(snapshot);
+      // With edits of this same account still here, the copy stays until they are sent, and is
+      // replaced right after.
+      _stale = !await _apply(snapshot);
       await session.setUserId(userId);
       _owner = userId;
       await _count();
@@ -425,8 +426,9 @@ class AccountRepository extends ChangeNotifier implements Repository {
       } else if (type != RecordType.month) {
         await _data.removeRecord(type, recordId);
       }
-      // A month that is gone stays until the next snapshot: its own spends and items may still have
-      // edits to send, and each of those has to end up in the list.
+      // A month that is gone stays until the snapshot after the outbox is empty: its own spends and
+      // items may still have edits to send, and each of those has to end up in the list.
+      if (error.notFound) _stale = true;
       await _removeEntry(recordId);
       final message = !error.notFound
           ? 'O servidor não aceitou a alteração: ${error.message}'
@@ -451,6 +453,24 @@ class AccountRepository extends ChangeNotifier implements Repository {
             lost: jsonEncode(lost),
             message: Value(message),
           ));
+
+  /// Lists an edit to a month instead of making it: a sync brought another value for the same
+  /// fields while the person was still typing.
+  Future<void> leaveForReview(int year, int month, Json edit) async {
+    await _ready();
+    final id = await _data.monthId(year, month);
+    final current = await _data.record(RecordType.month, id);
+    await _db.into(_db.conflicts).insert(ConflictsCompanion.insert(
+          recordId: id,
+          type: RecordType.month,
+          kind: ConflictKind.edited,
+          year: Value(year),
+          month: Value(month),
+          mine: jsonEncode({...?current, ...edit}),
+          lost: jsonEncode(edit),
+        ));
+    await _count();
+  }
 
   /// The edits that lost to the server, oldest first, each with the record as it is now.
   Future<List<({ConflictRow conflict, Json? current})>> conflictList() async {
@@ -611,8 +631,11 @@ class AccountRepository extends ChangeNotifier implements Repository {
   /// Sends the edits first, so the server acts on what is on screen, and brings the result.
   Future<T> _online<T>(Future<T> Function() request) async {
     await _ready();
+    final owner = _owner;
     return _exclusive(() async {
       await _drain();
+      // It waited its turn, and the request goes out as whoever is signed in by now.
+      if (owner == null || Session.instance.userId != owner) throw ApiException('A sessão terminou.', status: 401);
       final result = await request();
       try {
         await _refresh();

@@ -146,7 +146,8 @@ class MonthController extends ChangeNotifier {
 
   Future<void> addItem(Json body) async {
     final created = await _persistRow(() => _api.addItem(year, month, body));
-    if (created != null) _setItems((items) => [...items, created]);
+    // A sync can reload the month with the new item in it before the write answers.
+    if (created != null) _setItems((items) => [for (final item in items) if (item.id != created.id) item, created]);
   }
 
   Future<void> removeItem(String id) async {
@@ -206,7 +207,7 @@ class MonthController extends ChangeNotifier {
 
   Future<DailySpend?> addSpend(Json body) async {
     final created = await _persistRow(() => _api.addSpend(year, month, body));
-    if (created != null) _setSpends((spends) => [...spends, created]);
+    if (created != null) _setSpends((spends) => [for (final spend in spends) if (spend.id != created.id) spend, created]);
     return created;
   }
 
