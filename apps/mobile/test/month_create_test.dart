@@ -79,6 +79,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a month that could not be created closes the sheet, which would cover the message', (tester) async {
+    await openSheet(tester);
+    Api.instance.httpClient = MockClient((request) async => json({'error': 'boom'}, status: 500));
+
+    await tester.tap(find.text('Criar do template'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Novo mês'), findsNothing);
+    expect(find.text('Abrir'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('with a single currency there is nothing to choose', (tester) async {
     CurrenciesStore.instance.replace([currency('BRL', main: true)]);
     final created = await openSheet(tester);

@@ -89,6 +89,13 @@ class _CurrencySettingsState extends State<CurrencySettings> {
   }
 
   void _open(Currency currency) {
+    /// Closes the sheet when [change] failed: the message about it shows under the sheet.
+    Future<bool> closing(BuildContext sheet, Future<bool> change) async {
+      final changed = await change;
+      if (!changed && sheet.mounted) Navigator.of(sheet).pop();
+      return changed;
+    }
+
     showSheet<void>(
       context,
       title: currencyName(currency),
@@ -96,9 +103,11 @@ class _CurrencySettingsState extends State<CurrencySettings> {
       body: (context) => _CurrencyActions(
         currency: currency,
         busy: _busy,
-        onMain: () => _update(currency, {'main': true}, 'Não foi possível definir a moeda principal'),
-        onEnabled: (enabled) =>
-            _update(currency, {'enabled': enabled}, enabled ? 'Não foi possível ativar a moeda' : 'Não foi possível desativar a moeda'),
+        onMain: () => closing(context, _update(currency, {'main': true}, 'Não foi possível definir a moeda principal')),
+        onEnabled: (enabled) => closing(
+          context,
+          _update(currency, {'enabled': enabled}, enabled ? 'Não foi possível ativar a moeda' : 'Não foi possível desativar a moeda'),
+        ),
         onRemove: () => _remove(currency),
       ),
     );

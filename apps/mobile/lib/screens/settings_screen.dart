@@ -196,7 +196,7 @@ class _CloudAccount extends StatelessWidget {
     final choice = await showSheet<String>(
       context,
       title: '$pending ${plural(pending, 'alteração não enviada', 'alterações não enviadas')}',
-      description: 'Só existem neste aparelho. Se você sair sem enviar, elas se perdem.',
+      description: 'Se você sair sem enviar, ${plural(pending, 'ela se perde: só existe', 'elas se perdem: só existem')} neste aparelho.',
       body: (context) => _choices(context, [
         (label: 'Enviar agora', value: 'send', danger: false),
         (label: 'Sair e descartar', value: 'discard', danger: true),
@@ -745,8 +745,9 @@ class _ClearDataFormState extends State<_ClearDataForm> {
       await repository.clearData();
       if (mounted) Navigator.of(context).pop(true);
     } catch (err) {
+      // The message shows under the sheet, so the sheet goes.
+      if (mounted) Navigator.of(context).pop();
       toast('Não foi possível apagar os dados', description: errorMessage(err), tone: ToastTone.error);
-      if (mounted) setState(() => _clearing = false);
     }
   }
 

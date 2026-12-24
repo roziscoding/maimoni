@@ -108,13 +108,34 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             itemCount: entries.length,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) => _entry(context, entries[index].conflict, entries[index].current),
+            itemBuilder: (context, index) {
+              final (:conflict, :current) = entries[index];
+              return _ConflictCard(
+                conflict: conflict,
+                current: current,
+                onUseMine: () => _settle(() => _account.useMine(conflict)),
+                onDismiss: () => _settle(() => _account.dismiss(conflict)),
+              );
+            },
           ),
       },
     );
   }
+}
 
-  Widget _entry(BuildContext context, ConflictRow conflict, Json? current) {
+class _ConflictCard extends StatelessWidget {
+  const _ConflictCard({required this.conflict, required this.current, required this.onUseMine, required this.onDismiss});
+
+  final ConflictRow conflict;
+
+  /// The record as it is now, `null` when it is gone.
+  final Json? current;
+  final VoidCallback onUseMine;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = this.current;
     final palette = context.palette;
     final mine = jsonDecode(conflict.mine) as Json;
     final place = switch (conflict.type) {
@@ -159,12 +180,12 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
               label: mineLabel,
               style: ActionStyle.subtle,
               danger: conflict.kind == ConflictKind.deleted,
-              onPressed: () => _settle(() => _account.useMine(conflict)),
+              onPressed: onUseMine,
             ),
             const SizedBox(height: 4),
           ],
           TextButton(
-            onPressed: () => _settle(() => _account.dismiss(conflict)),
+            onPressed: onDismiss,
             child: Text(conflict.kind == ConflictKind.rejected || current == null ? 'Entendi' : 'Deixar como está'),
           ),
         ],
