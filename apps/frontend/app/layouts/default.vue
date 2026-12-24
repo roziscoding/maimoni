@@ -33,7 +33,7 @@ const monthItems = computed<NavigationMenuItem[]>(() => {
     }
     items.push({
       label: monthName(entry.month),
-      to: `/months/${entry.year}/${entry.month}`,
+      to: `/app/months/${entry.year}/${entry.month}`,
       icon: monthPhase(entry.year, entry.month) === 'current' ? 'i-lucide-calendar-check' : 'i-lucide-calendar',
       net: entry.summary.net,
       currency: entry.summary.main,
@@ -46,7 +46,7 @@ const monthItems = computed<NavigationMenuItem[]>(() => {
 const todayItems = computed<NavigationMenuItem[]>(() => {
   const current = months.value.find(entry => monthPhase(entry.year, entry.month) === 'current')
   return [
-    { label: 'Gastos diários', icon: 'i-lucide-wallet', to: '/', net: current?.summary.allowance.remaining ?? null, currency: current?.summary.main },
+    { label: 'Gastos diários', icon: 'i-lucide-wallet', to: '/app', exact: true, net: current?.summary.allowance.remaining ?? null, currency: current?.summary.main },
   ]
 })
 
@@ -61,9 +61,9 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
     ui: { label: 'px-2.5 py-2', itemDescription: 'text-xs font-normal' },
   }],
   [
-    { label: 'Template', icon: 'i-lucide-layout-template', to: '/template' },
-    { label: 'Configurações', icon: 'i-lucide-settings-2', to: '/settings' },
-    ...(isAdmin(user.value) ? [{ label: 'Usuários', icon: 'i-lucide-shield-user', to: '/admin/users' }] : []),
+    { label: 'Template', icon: 'i-lucide-layout-template', to: '/app/template' },
+    { label: 'Configurações', icon: 'i-lucide-settings-2', to: '/app/settings' },
+    ...(isAdmin(user.value) ? [{ label: 'Usuários', icon: 'i-lucide-shield-user', to: '/app/admin/users' }] : []),
     { label: 'Sair', icon: 'i-lucide-log-out', color: 'error', onSelect: leave },
   ],
 ])
@@ -80,7 +80,7 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
       :ui="{ footer: 'border-t border-default' }"
     >
       <template #header>
-        <NuxtLink to="/" class="flex items-baseline gap-1.5 px-1 text-lg font-semibold tracking-tight text-highlighted">
+        <NuxtLink to="/app" class="flex items-baseline gap-1.5 px-1 text-lg font-semibold tracking-tight text-highlighted">
           maimoni
         </NuxtLink>
       </template>
