@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../routes.dart';
 import '../theme.dart';
+import '../widgets/sync_bar.dart';
 import 'months_screen.dart';
 import 'settings_screen.dart';
 import 'template_screen.dart';
@@ -45,18 +46,24 @@ class _HomeShellState extends State<HomeShell> {
             index: current.index,
             children: [for (final tab in AppTab.values) _screen(tab, current)],
           ),
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: palette.border))),
-            child: NavigationBar(
-              selectedIndex: current.index,
-              onDestinationSelected: (index) => shellTab.value = AppTab.values[index],
-              destinations: const [
-                NavigationDestination(icon: Icon(LucideIcons.wallet), label: 'Hoje'),
-                NavigationDestination(icon: Icon(LucideIcons.calendar), label: 'Meses'),
-                NavigationDestination(icon: Icon(LucideIcons.layoutTemplate), label: 'Template'),
-                NavigationDestination(icon: Icon(LucideIcons.settings2), label: 'Ajustes'),
-              ],
-            ),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SyncBar(),
+              DecoratedBox(
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: palette.border))),
+                child: NavigationBar(
+                  selectedIndex: current.index,
+                  onDestinationSelected: (index) => shellTab.value = AppTab.values[index],
+                  destinations: const [
+                    NavigationDestination(icon: Icon(LucideIcons.wallet), label: 'Hoje'),
+                    NavigationDestination(icon: Icon(LucideIcons.calendar), label: 'Meses'),
+                    NavigationDestination(icon: Icon(LucideIcons.layoutTemplate), label: 'Template'),
+                    NavigationDestination(icon: Icon(LucideIcons.settings2), label: 'Ajustes'),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },

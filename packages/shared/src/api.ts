@@ -1,4 +1,4 @@
-import type { Currency, DailySpend, LiveRates, Month, MonthItem, TemplateItem } from './schemas'
+import type { Currency, DailySpend, LiveRates, Month, MonthItem, TemplateItem, UserCurrency } from './schemas'
 import type { MonthSummary } from './summary'
 
 /** `GET /api/months` row. Summary uses the month's locked rates, and the current live ones for the rest. */
@@ -27,6 +27,20 @@ export interface TemplateDetail {
 export interface ApiError {
   error: string
   issues?: unknown
+}
+
+/** The 409 of a PATCH or DELETE sent with a `version` that is no longer the record's. */
+export interface VersionConflict<T extends Month | MonthItem | DailySpend | TemplateItem> extends ApiError {
+  /** The record as it is now. */
+  current: T
+}
+
+/** `GET /api/sync/snapshot`: everything the user keeps, read at one instant, for the mobile app's copy. */
+export interface SyncSnapshot {
+  userId: string
+  currencies: Omit<UserCurrency, 'inUse'>[]
+  template: TemplateItem[]
+  months: (Month & { items: MonthItem[], spends: DailySpend[] })[]
 }
 
 /** The 409 of `PUT /api/settings/currencies` when the list leaves out currencies that items or spends are in. */

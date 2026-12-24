@@ -15,7 +15,7 @@ const CONTACT = 'privacidade@roz.ninja'
         Política de privacidade
       </h1>
       <p class="text-sm text-muted">
-        Atualizada em 27 de novembro de 2026.
+        Atualizada em 24 de dezembro de 2026.
       </p>
     </header>
 
@@ -61,6 +61,13 @@ const CONTACT = 'privacidade@roz.ninja'
         <li>os meses, itens, gastos, template e moedas que você cadastra;</li>
         <li>as sessões abertas, com o endereço IP e o navegador ou app de cada uma.</li>
       </ul>
+      <p>
+        O app também guarda no aparelho uma cópia dos meses, itens, gastos, template e moedas, para
+        funcionar sem internet. Ela fica fora do backup do iCloud e do Google e é apagada quando você
+        sai da conta em Ajustes. Se a sessão expirar, for encerrada em outro aparelho ou se você sair
+        durante a configuração inicial com algo ainda não enviado, a cópia continua ali até alguém
+        entrar de novo ou o app ser desinstalado.
+      </p>
       <p>
         Esses dados servem só para o maimoni funcionar: entrar na conta, mostrar seus meses e enviar
         o e-mail de redefinição de senha. O maimoni não tem anúncios, não usa ferramentas de

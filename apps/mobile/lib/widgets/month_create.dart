@@ -255,6 +255,7 @@ class _NewMonthFormState extends State<_NewMonthForm> {
       navigator.pop();
       openMonthWith(navigator, year, month);
     } catch (err) {
+      if (mounted) closeFailedSheet(context);
       toast('Não foi possível criar o mês', description: errorMessage(err), tone: ToastTone.error);
     } finally {
       if (mounted) setState(() => _pending = null);

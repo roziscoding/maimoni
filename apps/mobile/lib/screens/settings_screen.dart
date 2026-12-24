@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/auth.dart';
 import '../api/client.dart';
+import '../data/account_repository.dart';
 import '../data/repository.dart';
 import '../api/models.dart';
 import '../config.dart';
@@ -26,6 +28,7 @@ import '../widgets/backup_prompt.dart';
 import '../widgets/common.dart';
 import '../widgets/currency_settings.dart';
 import '../widgets/fields.dart';
+import 'conflicts_screen.dart';
 import 'login_screen.dart';
 
 /// The account, the theme, currencies, app updates, sessions, the privacy policy link and, when the server allows it, the
@@ -160,8 +163,62 @@ class _AccountSection extends StatelessWidget {
 class _CloudAccount extends StatelessWidget {
   const _CloudAccount();
 
+  /// Signs out and deletes the account's data from the device.
+  void _end() {
+    signOut();
+    // The preview has no copy of its own: the one on the device belongs to the real app.
+    if (accountOverride == null) unawaited(AccountRepository.instance.discard());
+  }
+
+  /// Whether signing out can go on: nothing here is still to review, or the person gave it up.
+  Future<bool> _settleConflicts(BuildContext context) async {
+    final conflicts = AccountRepository.instance.conflicts;
+    if (conflicts == 0) return true;
+    final choice = await showSheet<String>(
+      context,
+      title: '$conflicts ${plural(conflicts, 'alteração para revisar', 'alterações para revisar')}',
+      description: 'O valor que você colocou só existe neste aparelho. Se você sair sem revisar, ele se perde.',
+      body: (context) => _choices(context, [
+        (label: 'Revisar', value: 'review', danger: false),
+        (label: 'Sair e descartar', value: 'discard', danger: true),
+      ]),
+    );
+    if (choice == 'review' && context.mounted) {
+      unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConflictsScreen())));
+    }
+    return choice == 'discard';
+  }
+
+  /// Whether signing out can go on: the edits the server doesn't have were sent, or given up.
+  Future<bool> _settleUnsent(BuildContext context) async {
+    final pending = AccountRepository.instance.pending;
+    if (pending == 0) return true;
+    final choice = await showSheet<String>(
+      context,
+      title: '$pending ${plural(pending, 'alteração não enviada', 'alterações não enviadas')}',
+      description: 'Se você sair sem enviar, ${plural(pending, 'ela se perde: só existe', 'elas se perdem: só existem')} neste aparelho.',
+      body: (context) => _choices(context, [
+        (label: 'Enviar agora', value: 'send', danger: false),
+        (label: 'Sair e descartar', value: 'discard', danger: true),
+      ]),
+    );
+    if (choice != 'send') return choice == 'discard';
+    try {
+      await AccountRepository.instance.sync();
+      return true;
+    } catch (err) {
+      toast('Não foi possível enviar', description: errorMessage(err), tone: ToastTone.error);
+      return false;
+    }
+  }
+
   /// Offers to keep using the app without an account, with a copy of the account's data.
   Future<void> _signOut(BuildContext context) async {
+    if (accountOverride == null) await AccountRepository.instance.recount();
+    if (!context.mounted) return;
+    // In this order: sending can leave something to review.
+    if (!await _settleUnsent(context) || !context.mounted) return;
+    if (!await _settleConflicts(context) || !context.mounted) return;
     final choice = await showSheet<String>(
       context,
       title: 'Sair da conta?',
@@ -171,13 +228,13 @@ class _CloudAccount extends StatelessWidget {
         (label: 'Só sair', value: 'out', danger: false),
       ]),
     );
-    if (choice == 'out') return signOut();
+    if (choice == 'out') return _end();
     if (choice != 'local') return;
     try {
       // Read while the session still holds.
       final data = await Api.instance.exportData();
       // No navigation: the listener in MaimoniApp replaces the whole stack.
-      signOut();
+      _end();
       await LocalMode.instance.start(data: data);
     } catch (err) {
       return toast('Não foi possível trazer seus dados', description: errorMessage(err), tone: ToastTone.error);
@@ -206,7 +263,11 @@ class _CloudAccount extends StatelessWidget {
           leading: Icon(LucideIcons.download, size: 20, color: palette.muted),
           title: const Text('Exportar dados'),
           subtitle: const Text('Salve uma cópia em arquivo, para guardar ou levar para outro aparelho.'),
-          onTap: () => _export(Api.instance.exportData),
+          onTap: () => _export(() async {
+            // The file comes from the server, so it has to have what is on screen first.
+            if (AccountRepository.instance.pending > 0) await AccountRepository.instance.sync();
+            return Api.instance.exportData();
+          }),
         ),
         const RowDivider(indent: 56),
         ListTile(
@@ -686,8 +747,8 @@ class _ClearDataFormState extends State<_ClearDataForm> {
       await repository.clearData();
       if (mounted) Navigator.of(context).pop(true);
     } catch (err) {
+      if (mounted) closeFailedSheet(context);
       toast('Não foi possível apagar os dados', description: errorMessage(err), tone: ToastTone.error);
-      if (mounted) setState(() => _clearing = false);
     }
   }
 

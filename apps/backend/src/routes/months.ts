@@ -2,12 +2,13 @@ import type { Month, MonthDetail, MonthItem, MonthKey, MonthListEntry } from '@m
 import type { AuthEnv } from '../auth'
 import type { Database } from '../db'
 import type { RateService } from '../services/rates'
-import { createMonthItemSchema, createMonthSchema, monthKeySchema, reorderSchema, summarizeMonth, updateMonthItemSchema, updateMonthSchema } from '@maimoni/shared'
+import { createMonthItemSchema, createMonthSchema, expectedVersionSchema, monthKeySchema, reorderSchema, summarizeMonth, updateMonthItemSchema, updateMonthSchema } from '@maimoni/shared'
 import { and, asc, desc, eq, inArray, lt, max, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { dailySpends, monthItems, months, templateItems } from '../db/schema'
 import { validate } from '../lib/validate'
+import { ID_IN_USE, versionConflict } from '../lib/versions'
 import { CURRENCY_NOT_ADDED, mainCurrencyOf, userHasCurrency } from './currencies'
 import { listSpends, toDailySpend } from './spends'
 import { listTemplateItems, toTemplateItem } from './template'
@@ -19,7 +20,7 @@ export function toMonth(row: typeof months.$inferSelect): Month {
   return { ...month, createdAt: new Date(month.createdAt).toISOString() }
 }
 
-function toMonthItem(row: typeof monthItems.$inferSelect): MonthItem {
+export function toMonthItem(row: typeof monthItems.$inferSelect): MonthItem {
   const { createdAt: _createdAt, updatedAt: _updatedAt, userId: _userId, ...item } = row
   return item
 }
@@ -75,6 +76,11 @@ export function monthRoutes(db: Database, rates: RateService) {
     return { month, items, spends, summary, rates: rateResult.rates, rateError: rateResult.error }
   }
 
+  async function findItem(monthId: string, id: string) {
+    const [row] = await db.select().from(monthItems).where(and(eq(monthItems.id, id), eq(monthItems.monthId, monthId))).limit(1)
+    return row
+  }
+
   return new Hono<AuthEnv>()
     .get('/months', async (c) => {
       const userId = c.var.user.id
@@ -126,11 +132,19 @@ export function monthRoutes(db: Database, rates: RateService) {
       const row = await findMonth(db, c.var.user.id, c.req.valid('param'))
       if (!row)
         return c.json({ error: 'Month not found' }, 404)
-      const input = c.req.valid('json')
+      const { version, id, ...input } = c.req.valid('json')
+      if (id !== undefined && id !== row.id)
+        return c.json({ error: 'Month not found' }, 404)
       if (!Object.keys(input).length)
         return c.json(await detail(row))
-      const [updated] = await db.update(months).set(input).where(eq(months.id, row.id)).returning()
-      return c.json(await detail(updated!))
+      const [updated] = await db.update(months)
+        .set(input)
+        .where(and(eq(months.id, row.id), version === undefined ? undefined : eq(months.version, version)))
+        .returning()
+      if (updated)
+        return c.json(await detail(updated))
+      const current = await findMonth(db, row.userId, row)
+      return current ? c.json(versionConflict(toMonth(current)), 409) : c.json({ error: 'Month not found' }, 404)
     })
     .delete('/months/:year/:month', validate('param', monthKeySchema), async (c) => {
       const row = await findMonth(db, c.var.user.id, c.req.valid('param'))
@@ -149,8 +163,13 @@ export function monthRoutes(db: Database, rates: RateService) {
       const [last] = await db.select({ value: max(monthItems.position) }).from(monthItems).where(eq(monthItems.monthId, row.id))
       const [item] = await db.insert(monthItems)
         .values({ ...input, monthId: row.id, userId: row.userId, position: (last?.value ?? -1) + 1 })
+        .onConflictDoNothing({ target: monthItems.id })
         .returning()
-      return c.json(toMonthItem(item!), 201)
+      if (item)
+        return c.json(toMonthItem(item), 201)
+      // The client sent this id before and lost the answer, unless it belongs somewhere else.
+      const existing = await findItem(row.id, input.id!)
+      return existing ? c.json(toMonthItem(existing)) : c.json(ID_IN_USE, 409)
     })
     .put('/months/:year/:month/items/order', validate('param', monthKeySchema), validate('json', reorderSchema), async (c) => {
       const row = await findMonth(db, c.var.user.id, c.req.valid('param'))
@@ -171,7 +190,7 @@ export function monthRoutes(db: Database, rates: RateService) {
       const row = await findMonth(db, c.var.user.id, key)
       if (!row)
         return c.json({ error: 'Month not found' }, 404)
-      const input = c.req.valid('json')
+      const { version, ...input } = c.req.valid('json')
       if (input.currency && !await userHasCurrency(db, row.userId, input.currency))
         return c.json(CURRENCY_NOT_ADDED, 400)
       const amountChanged = input.amount !== undefined
@@ -182,23 +201,26 @@ export function monthRoutes(db: Database, rates: RateService) {
           needsReview: amountChanged && input.needsReview === undefined ? false : input.needsReview,
           expression: amountChanged && input.expression === undefined ? null : input.expression,
         })
-        .where(and(eq(monthItems.id, id), eq(monthItems.monthId, row.id)))
+        .where(and(eq(monthItems.id, id), eq(monthItems.monthId, row.id), version === undefined ? undefined : eq(monthItems.version, version)))
         .returning()
-      if (!item)
-        return c.json({ error: 'Item not found' }, 404)
-      return c.json(toMonthItem(item))
+      if (item)
+        return c.json(toMonthItem(item))
+      const current = await findItem(row.id, id)
+      return current ? c.json(versionConflict(toMonthItem(current)), 409) : c.json({ error: 'Item not found' }, 404)
     })
-    .delete('/months/:year/:month/items/:id', validate('param', itemParam), async (c) => {
+    .delete('/months/:year/:month/items/:id', validate('param', itemParam), validate('query', expectedVersionSchema), async (c) => {
       const { id, ...key } = c.req.valid('param')
+      const { version } = c.req.valid('query')
       const row = await findMonth(db, c.var.user.id, key)
       if (!row)
         return c.json({ error: 'Month not found' }, 404)
       const [item] = await db.delete(monthItems)
-        .where(and(eq(monthItems.id, id), eq(monthItems.monthId, row.id)))
+        .where(and(eq(monthItems.id, id), eq(monthItems.monthId, row.id), version === undefined ? undefined : eq(monthItems.version, version)))
         .returning({ id: monthItems.id })
-      if (!item)
-        return c.json({ error: 'Item not found' }, 404)
-      return c.body(null, 204)
+      if (item)
+        return c.body(null, 204)
+      const current = await findItem(row.id, id)
+      return current ? c.json(versionConflict(toMonthItem(current)), 409) : c.json({ error: 'Item not found' }, 404)
     })
     .post('/months/:year/:month/items/:id/promote', validate('param', itemParam), async (c) => {
       const { id, ...key } = c.req.valid('param')

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api/client.dart';
 import '../api/models.dart';
+import '../data/repository.dart';
 import '../domain/summary.dart';
 import '../format.dart';
 import '../routes.dart';
@@ -22,7 +23,10 @@ class MonthsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Meses')),
       floatingActionButton: AppFab(label: 'Novo mês', icon: LucideIcons.plus, onPressed: () => showNewMonthSheet(context)),
       body: RefreshIndicator(
-        onRefresh: store.refresh,
+        onRefresh: () async {
+          await refreshFromServer();
+          await store.refresh();
+        },
         child: ListenableBuilder(
           listenable: store,
           builder: (context, _) => ListView(

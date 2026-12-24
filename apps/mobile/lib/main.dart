@@ -4,6 +4,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'api/auth.dart';
+import 'data/account_repository.dart';
+import 'format.dart';
 import 'routes.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
@@ -16,6 +18,7 @@ import 'state/currencies_store.dart';
 import 'state/theme_controller.dart';
 import 'state/toast.dart';
 import 'theme.dart';
+import 'widgets/common.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
@@ -29,10 +32,34 @@ Future<void> main() async {
     MonthsStore.instance.refresh();
     CurrenciesStore.instance.refresh();
     checkSession();
+    _sync();
   }
   confirmSignOuts();
   runApp(const MaimoniApp());
   _offerUpdate();
+}
+
+/// Sends the account's edits and brings its data. Offline, the app goes on with what the device has.
+Future<void> _sync() async {
+  try {
+    await AccountRepository.instance.sync();
+  } catch (_) {
+    // The bar over the bottom bar tells about edits left to send.
+  }
+}
+
+/// Asks before deleting the edits another account left on the device.
+Future<bool> _confirmDiscard(int pending) async {
+  final context = navigatorKey.currentContext;
+  if (context == null) return false;
+  return showConfirmSheet(
+    context,
+    title: 'Descartar alterações de outra conta?',
+    message: 'Outra conta deixou $pending ${plural(pending, 'alteração', 'alterações')} neste aparelho para enviar ou revisar. '
+        'Para não perder, cancele e entre naquela conta.',
+    confirmLabel: 'Descartar e continuar',
+    danger: true,
+  );
 }
 
 /// On Android, tells the person when a newer release is out; Settings downloads and installs it.
@@ -78,17 +105,32 @@ enum _Gate {
 class _MaimoniAppState extends State<MaimoniApp> {
   _Gate _gate = _Gate.current;
   final _gateChanges = Listenable.merge([Session.instance, LocalMode.instance]);
+  final _account = AccountRepository.instance;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _gateChanges.addListener(_onGate);
+    _account.changes.addListener(_onSynced);
+    _account.confirmDiscard = _confirmDiscard;
+    _lifecycle = AppLifecycleListener(onResume: () {
+      if (Session.instance.signedIn && !LocalMode.instance.active) _sync();
+    });
   }
 
   @override
   void dispose() {
     _gateChanges.removeListener(_onGate);
+    _account.changes.removeListener(_onSynced);
+    _lifecycle.dispose();
     super.dispose();
+  }
+
+  /// A sync changed the data; open months and the template listen for themselves.
+  void _onSynced() {
+    MonthsStore.instance.refresh();
+    CurrenciesStore.instance.reload();
   }
 
   /// Swaps the whole navigation stack when a session or the local mode starts or ends, so no page
@@ -102,8 +144,11 @@ class _MaimoniAppState extends State<MaimoniApp> {
       MonthsStore.instance.refresh();
       CurrenciesStore.instance.refresh();
     } else if (gate == _Gate.welcome) {
+      _account.detach();
       MonthsStore.instance.reset();
       CurrenciesStore.instance.reset();
+      // One left from before could act on the data of whoever comes next, such as undoing a closed day.
+      messengerKey.currentState?.clearSnackBars();
       if (Session.instance.expired) toast('Sua sessão expirou', description: 'Entre de novo.');
     }
     // The setup ends on a screen of its own, which opens the app when its button is tapped.

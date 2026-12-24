@@ -84,6 +84,14 @@ void main() {
     expect(find.text('Aluguel novo'), findsOneWidget);
     expect(find.text('Aluguel'), findsNothing);
 
+    // That answer was dropped, so the template is read once more.
+    expect(reads, hasLength(2));
+    reads.last.complete(json({
+      'items': [_item('Aluguel novo'), {..._item('Luz'), 'id': 'i2', 'position': 1}],
+    }));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Luz'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox());
   });
 }

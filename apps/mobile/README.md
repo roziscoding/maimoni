@@ -7,9 +7,14 @@ Flutter client for the maimoni server, with the same pages as the web app. The s
 recomputes the month summary locally, like the web. Keep both in sync; `test/domain_test.dart`
 mirrors the shared tests.
 
+With an account, the app works offline on a copy of its data and syncs when it can. How that works,
+and what still needs a connection, is in [`docs/decisions.md`](../../docs/decisions.md). After
+changing the tables in `lib/data/database.dart`, raise `schemaVersion`, add the upgrade step and run
+`dart run build_runner build` in this folder.
+
 ## Sign in
 
-- The app needs an account on the server at `serverUrl`.
+- The account is on the server at `serverUrl`. Without one, the app keeps the data on the device.
 - Sign in is by email and password, Google, Apple or a passkey.
 - ***Esqueceu a senha?*** asks the server for a reset link. The new password is set on the web page
   the link opens.

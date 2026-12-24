@@ -36,6 +36,8 @@ void toast(
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       duration: duration,
+      // Flutter otherwise ignores the duration of one with an action and keeps it until it is dismissed.
+      persist: false,
       content: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

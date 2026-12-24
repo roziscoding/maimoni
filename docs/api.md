@@ -1,7 +1,7 @@
 # API
 
 Base path: `/api`. JSON in, JSON out. All types live in `@maimoni/shared` (`packages/shared/src`).
-Validation errors return `400 { error, issues }`; missing resources `404 { error }`; conflicts `409 { error }`.
+Validation errors return `400 { error, issues }`; missing resources `404 { error }`; conflicts `409 { error }`, with the record in `current` when it is a [version conflict](#behaviour-notes).
 Template items, month items and daily spends are only written in one of the user's currencies (`/api/settings/currencies`); any other answers `400 { error }`.
 
 The frontend never calls the backend directly: Nuxt proxies `/api/**` to `NUXT_API_BASE` (see `apps/frontend/server/api/[...path].ts`).
@@ -47,6 +47,7 @@ Every route below except `/api/health`, `/api/sign-in-providers`, `/api/password
 | DELETE | `/api/months/:year/:month/spends/:id` | | 204 |
 | DELETE | `/api/data` | | 204 — deletes the user's months (with their items and spends), and template items; 404 unless `FLAG_ENABLE_PURGE` is `true` |
 | GET | `/api/data/export` | | `DataExport` (`packages/shared/src/export.ts`): currencies, template and months with their items and spends, ids included. The mobile app's local mode imports this same file |
+| GET | `/api/sync/snapshot` | | `SyncSnapshot` (`{ userId, currencies, template, months }`): the same data with record versions, read at one instant. The mobile app replaces its copy with it |
 | GET | `/api/settings/currencies` | | `UserCurrency[]` (`{ currency, enabled, main, inUse }`), the main one first. `enabled` tells the clients which ones to offer; the server takes items and spends in a disabled one all the same. `inUse` says a template item, month item or daily spend is in it, so it can't be removed |
 | POST | `/api/settings/currencies` | `AddUserCurrency` (`{ currency, enabled?, main? }`) | `UserCurrency` (201, 409 if already added). `main: true` makes it the main one, in place of the previous one. The user's first currency is the main one whatever `main` says, so adding it with `enabled: false` answers 409. 400 for `enabled: false` with `main: true` |
 | PUT | `/api/settings/currencies` | `ReplaceUserCurrencies` (`{ currencies: { currency, enabled }[], main }`) | `UserCurrency[]` — replaces the whole list. `main` has to be one of `currencies` and enabled (400 otherwise). A currency left out is removed. When any left out is in use it answers 409 `CurrenciesInUseError` (`{ error, inUse }`, the currencies in use) and changes nothing |
@@ -59,6 +60,12 @@ Every route below except `/api/health`, `/api/sign-in-providers`, `/api/password
 
 ## Behaviour notes
 
+- **Versions:** months, month items, daily spends and template items have a `version` that goes up on every update, whoever makes it.
+  - A PATCH takes the version it was made on as `version` in the body, and a DELETE as `?version=`. When the record changed since, nothing is written and the answer is `409 VersionConflict` (`{ error, current }`), with the whole record as it is now.
+  - A month's PATCH also takes the month's `id`, since the path only has its date: when that date is another month's by now, it answers 404.
+  - Without a version the write always applies, which is what the web does. Deleting a month takes none.
+  - A month's version doesn't change with its items and spends. Reordering, promoting an item and deleting a template item raise the versions of the other records they touch.
+- **Client ids:** the POSTs of template items, month items and daily spends take an optional `id` (a UUID). Sending one again answers the record it created, with 200, and changes nothing. An id that belongs to something else answers 409 without `current`.
 - **Creating a month** copies every template item into the month (`source: "template"`, default) or every item of the closest earlier month (`source: "previous"`). Items copied from a `variable` template item get `needsReview: true`; template items without an amount are copied with `amount: null`. The month is worked out in the `mainCurrency` sent, or in the user's main currency when it is left out, and keeps it from then on; a user with no currency gets 409. `lockedRates` starts as `{}`.
 - **Editing a month item's `amount`** clears `needsReview` unless the request explicitly sends `needsReview`.
 - **Rates** are quoted against a month's main currency: `rates.BRL` is how many reais one unit of it is worth. `MonthDetail.rates` holds the live ones for that currency.

@@ -113,6 +113,20 @@
       "when": 1795949609517,
       "tag": "0015_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798123538881,
+      "tag": "0016_record_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798123539058,
+      "tag": "0017_bump_record_versions",
+      "breakpoints": true
     }
   ]
 }

@@ -105,7 +105,8 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
   - The mobile app's session:
     - The token is kept in the platform's secure storage.
     - On start the app checks it with `GET /api/auth/get-session`, which answers `null` for a token the server no longer accepts.
-    - A 401 from a data route ends the session and shows the login screen.
+    - A 401 from a data route ends the session and shows the login screen. The account's copy on the device stays, with the edits it hasn't sent.
+    - Signing out in the settings deletes that copy, after offering to send those edits. Signing out in the middle of the first-run setup doesn't ask: a copy with edits left stays for the next sign in.
     - Signing out ends the session on the device at once and keeps the token in secure storage until the server confirms it ended the session. A sign out made offline is sent again when the app next starts.
   - The mobile app signs in to Google and Apple with the platform SDKs and posts the provider's ID token to `/api/auth/sign-in/social`.
     - `GOOGLE_IOS_CLIENT_ID` adds the iOS OAuth client as an accepted audience of Google ID tokens, next to the web client.
@@ -125,14 +126,33 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
 - **TypeScript is pinned to `^5.9`.** npm `latest` is TS 7 (the native port), which Vue tooling may not support yet. Bun runs TS directly anyway.
 - **Migrations:**
   - Generated with `drizzle-kit generate` (`drizzle/0000_init.sql`).
+  - The triggers that raise record versions aren't in the Drizzle schema, which can't describe them. They are in `0017_bump_record_versions`, made with `drizzle-kit generate --custom`. A new table with a `version` needs its own.
   - In Docker, the backend applies them on start (`MIGRATE_ON_START=true` in compose).
   - Locally, run `mise run db:migrate` yourself; dev never migrates implicitly.
 - **Docker:** both images build from the repo root (they need the workspace lockfile and `packages/shared`). Postgres 18 data lives in the `postgres` named volume.
 
+## Mobile app with an account, offline
+
+- **The app works on a copy.** Signed in, it reads and writes a SQLite copy of the account's data (`AccountRepository`, `apps/mobile/lib/data/account_repository.dart`). Screens read without waiting for the server, except the first time after signing in and when the device has no exchange rates for a month's main currency yet.
+- **Electric was left out.** It only syncs from Postgres to the client, has no Dart client, and needs a service of its own. The hard part, sending edits made offline, would still be ours.
+- **What works offline:** creating, editing and deleting items, spends and template items, and editing a month (open day, note, locked rates).
+- **What needs a connection:** creating and deleting months, saving an item to the template, reordering the template, currencies and clearing the data. They touch several records at once, or could end in two months for the same date. The app sends the pending edits first, so the server acts on what is on screen.
+- **Edits go out one record at a time.** The outbox has one row per edited record: what the server last answered, and what was last sent. The new values are in the record itself, so any number of edits waiting to be sent goes out as one request: a POST for a new record, or a PATCH with the fields that changed and the version they changed from.
+- **Conflicts are settled by field.** On a 409 the app merges its fields into `current`:
+  - A field only one side changed takes that side's value, and the PATCH goes out again.
+  - A field both changed keeps the server's value. The app lists it under ***Alterações para revisar***, with ***Usar o meu***.
+  - A record deleted here and changed elsewhere comes back and goes to the same list. So does an edit the server refuses for good.
+- **A lost answer isn't a conflict.** What is sent is stored first and sent again unchanged until its outcome is known. A repeated POST answers the first record, and a repeated PATCH gets a 409 whose `current` already has the values.
+- **Pulling replaces everything.** `GET /api/sync/snapshot` answers the whole account, which is small, so there are no cursors or records of deletions. It is only applied while the outbox is empty.
+- **When it syncs:** on start, on return to the app, on pull to refresh, and after an action that needs a connection. An edit is sent as soon as it is made, without pulling, and tried again every 30 seconds while it can't be sent.
+- **The server is deployed first.** An older server would ignore ids and versions without an error. The app sends nothing before a snapshot, which an older server answers with 404.
+- **One account at a time.** The copy is tied to the user id. Signing in with another account asks before deleting edits left unsent.
+- **Never in the system backup.** The copy is in `files/account`, apart from the local mode's folders.
+
 ## Mobile app without an account
 
-- **Two storage modes, never both.** The mobile app keeps the data either on the server (signed in) or in a SQLite database on the device (`apps/mobile/lib/data`, drift). There is no sync between them. The web always needs an account.
-- **One interface for both.** Screens and stores call `repository` (`lib/data/repository.dart`), which is the `Api` when signed in and `LocalRepository` otherwise. `LocalRepository` follows the server's rules for months, items, spends, template and currencies, and fails with the same `ApiException`.
+- **Two modes, never both.** The mobile app is used either with an account or with the data only on the device. There is no sync between them. The web always needs an account.
+- **One interface for both.** Screens and stores call `repository` (`lib/data/repository.dart`), which is `AccountRepository` when signed in and `LocalRepository` otherwise. `AccountRepository` keeps its copy through a `LocalRepository` of its own. `LocalRepository` follows the server's rules for months, items, spends, template and currencies, and fails with the same `ApiException`.
 - **Rates come straight from the providers.** Without an account the app asks Frankfurter, then Open ER API, keeps the last answer per base currency, and serves it as stale when neither answers.
 - **One file format.** `packages/shared/src/export.ts` is what `GET /api/data/export` answers and what the app exports and imports. `export.fixture.json` holds both sides to it: the shared test checks it against the schema, and the app's test imports and re-exports it unchanged.
 - **Moving between modes:**
@@ -145,3 +165,4 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
 
 - **Shared:** calculation and expression tests, including the October sheet as a fixture.
 - **Backend:** API tests run the real Hono app against **PGlite** (in-memory Postgres in the test process) with the real migrations, so they need no Docker and never touch a real database.
+- **Mobile:** `test/flutter_test_config.dart` makes the signed in app read and write through the fake server of each test. `test/account_repository_test.dart` covers the copy on the device, against a fake server that follows the version rules.

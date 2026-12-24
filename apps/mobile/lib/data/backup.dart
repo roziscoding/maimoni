@@ -17,9 +17,14 @@ const _channel = MethodChannel('maimoni/backup');
 /// The files SQLite keeps next to the database.
 const _suffixes = ['', '-wal', '-shm', '-journal'];
 
-Future<Directory> _folder({required bool backup}) async {
+Future<Directory> _folder({required bool backup}) => _open(backup ? 'local' : 'local-nobackup', backup: backup);
+
+/// The folder of the signed in account's copy, which is never backed up.
+Future<Directory> accountFolder() => _open('account', backup: false);
+
+Future<Directory> _open(String name, {required bool backup}) async {
   final support = await getApplicationSupportDirectory();
-  final folder = Directory('${support.path}/${backup ? 'local' : 'local-nobackup'}');
+  final folder = Directory('${support.path}/$name');
   await folder.create(recursive: true);
   if (!backup && Platform.isIOS) {
     try {

@@ -15,6 +15,7 @@ function item(partial: Partial<MonthItem> & Pick<MonthItem, 'currency' | 'amount
     paid: false,
     needsReview: false,
     position: counter,
+    version: 1,
     ...partial,
   }
 }

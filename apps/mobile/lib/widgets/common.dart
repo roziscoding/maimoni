@@ -330,6 +330,13 @@ class Segmented<T> extends StatelessWidget {
   }
 }
 
+/// Closes the sheet [context] is in when what it was doing failed: the message about it shows under
+/// the sheet. Does nothing once something else is on top, such as the welcome screen after the
+/// session ended, which would be closed in its place.
+void closeFailedSheet(BuildContext context) {
+  if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop();
+}
+
 /// A bottom sheet with a title, an optional description and a body. It grows with its content,
 /// scrolls when that is taller than the screen, and stays above the keyboard.
 Future<T?> showSheet<T>(

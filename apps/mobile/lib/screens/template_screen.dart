@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api/client.dart';
 import '../api/models.dart';
+import '../data/account_repository.dart';
 import '../data/repository.dart';
 import '../domain/summary.dart';
 import '../format.dart';
@@ -35,12 +36,14 @@ class _TemplateScreenState extends State<TemplateScreen> {
   void initState() {
     super.initState();
     shellTab.addListener(_onTab);
+    AccountRepository.instance.changes.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
     shellTab.removeListener(_onTab);
+    AccountRepository.instance.changes.removeListener(_load);
     super.dispose();
   }
 
@@ -52,7 +55,7 @@ class _TemplateScreenState extends State<TemplateScreen> {
   /// Goes up on every [_load]; a read that a newer one started after is out of date and dropped.
   int _loads = 0;
 
-  /// Goes up on every write. A read that started before one would put back what the write changed.
+  /// Goes up when a write starts and when it ends. A read that overlapped one would put back what the write changed.
   int _writes = 0;
 
   Future<void> _load() async {
@@ -72,10 +75,10 @@ class _TemplateScreenState extends State<TemplateScreen> {
       error = err;
     }
     if (!mounted || generation != _loads) return;
+    // The list on screen is newer than this read: it has a write the read may not.
+    if (_data != null && writes != _writes) return _load();
     setState(() {
       _loading = false;
-      // The list on screen is newer than this read: it has a write the read may not.
-      if (writes != _writes) return;
       if (error == null) {
         _data = data;
         _rates = liveRates;
@@ -137,7 +140,9 @@ class _TemplateScreenState extends State<TemplateScreen> {
   Future<T?> _persist<T>(Future<T> Function() request) async {
     _writes++;
     try {
-      return await request();
+      final result = await request();
+      _writes++;
+      return result;
     } catch (err) {
       toast('Não foi possível salvar', description: errorMessage(err), tone: ToastTone.error);
       await _load();
@@ -153,7 +158,8 @@ class _TemplateScreenState extends State<TemplateScreen> {
 
   Future<void> _add(Json body) async {
     final created = await _persist(() => _api.addTemplateItem(body));
-    if (created != null) _setItems((list) => [...list, created]);
+    // A sync can reload the template with the new item in it before the write answers.
+    if (created != null) _setItems((list) => [for (final item in list) if (item.id != created.id) item, created]);
   }
 
   Future<void> _remove(String id) async {
@@ -248,7 +254,10 @@ class _TemplateScreenState extends State<TemplateScreen> {
             ? AppFab(label: 'Novo item', icon: LucideIcons.plus, onPressed: _addItem)
             : null,
         body: RefreshIndicator(
-          onRefresh: () => Future.wait([_load(), CurrenciesStore.instance.refresh()]),
+          onRefresh: () async {
+            await refreshFromServer();
+            await Future.wait([_load(), CurrenciesStore.instance.refresh()]);
+          },
           child: _body(context),
         ),
       ),

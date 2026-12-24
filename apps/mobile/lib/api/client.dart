@@ -10,7 +10,7 @@ import '../state/session.dart';
 import 'models.dart';
 
 class ApiException implements Exception {
-  ApiException(this.message, {this.status, this.code});
+  ApiException(this.message, {this.status, this.code, this.data});
 
   final String message;
   final int? status;
@@ -18,7 +18,23 @@ class ApiException implements Exception {
   /// Better Auth's error code (e.g. `INVALID_EMAIL_OR_PASSWORD`); the app's own routes send none.
   final String? code;
 
+  /// The decoded body of the server's answer, when it was JSON.
+  final Object? data;
+
   bool get notFound => status == 404;
+
+  /// The record as the server has it now, when the request was made on an older version of it.
+  Json? get current => switch (data) {
+        {'current': final Map<dynamic, dynamic> record} when status == 409 => record.cast(),
+        _ => null,
+      };
+
+  /// Whether the app's own server refused the request, so sending it again changes nothing. A
+  /// reverse proxy also answers 404 while the server is down, but without the server's `{ error }`.
+  bool get refused => switch ((status, data)) {
+        (400 || 403 || 404 || 409, {'error': String _}) => true,
+        _ => false,
+      };
 
   @override
   String toString() => message;
@@ -66,7 +82,8 @@ class Api implements Repository {
     }
     final http.Response response;
     try {
-      response = await http.Response.fromStream(await _http.send(request).timeout(const Duration(seconds: 30)));
+      // Over the body too: the account's sync waits for one request before starting the next.
+      response = await _http.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 30));
     } on TimeoutException {
       throw ApiException('O servidor demorou demais para responder');
     } catch (error) {
@@ -101,6 +118,7 @@ class Api implements Repository {
         message ?? 'HTTP ${response.statusCode}',
         status: response.statusCode,
         code: data is Map && data['code'] is String ? data['code'] as String : null,
+        data: data,
       );
     }
     return (data: data, response: response);

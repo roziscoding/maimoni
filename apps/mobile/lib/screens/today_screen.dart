@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api/models.dart';
+import '../data/repository.dart';
 import '../domain/summary.dart';
 import '../format.dart';
 import '../routes.dart';
@@ -74,7 +75,10 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver, 
     if (sameMonth) previous.load();
   }
 
-  Future<void> _refresh() => Future.wait([_today.load(), MonthsStore.instance.refresh()]);
+  Future<void> _refresh() async {
+    await refreshFromServer();
+    await Future.wait([_today.load(), MonthsStore.instance.refresh()]);
+  }
 
   Future<void> _confirmClose(MonthDetail data, Allowance allowance) async {
     final next = nextActiveDay(data.month);

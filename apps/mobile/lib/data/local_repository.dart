@@ -8,6 +8,7 @@ import '../api/models.dart';
 import '../domain/summary.dart';
 import 'database.dart';
 import 'local_rates.dart';
+import 'records.dart';
 import 'repository.dart';
 
 final _random = Random.secure();
@@ -237,14 +238,19 @@ class LocalRepository implements Repository {
 
   @override
   Future<MonthDetail> updateMonth(int year, int month, Json patch) async {
+    await patchMonth(year, month, patch);
+    return this.month(year, month);
+  }
+
+  /// [updateMonth] without the answer, which waits for the rates and so has no place in a transaction.
+  Future<void> patchMonth(int year, int month, Json patch) async {
     final row = await _requireMonth(year, month);
-    if (patch.isEmpty) return _detail(row);
+    if (patch.isEmpty) return;
     await (db.update(db.months)..where((month) => month.id.equals(row.id))).write(MonthsCompanion(
       lockedRates: patch.containsKey('lockedRates') ? Value(jsonEncode(patch['lockedRates'])) : const Value.absent(),
       activeDay: patch.containsKey('activeDay') ? Value(patch['activeDay'] as int?) : const Value.absent(),
       note: patch.containsKey('note') ? Value(_trimmed(patch['note'])) : const Value.absent(),
     ));
-    return _detail(await _requireMonth(year, month));
   }
 
   @override
@@ -521,6 +527,100 @@ class LocalRepository implements Repository {
         await db.delete(db.months).go();
         await db.delete(db.templateItems).go();
       });
+
+  /* --------------------------------- Records ------------------------------- */
+
+  Future<String> monthId(int year, int month) async => (await _requireMonth(year, month)).id;
+
+  /// A record as its model writes it, or `null` when it isn't here.
+  Future<Json?> record(RecordType type, String id) async {
+    switch (type) {
+      case RecordType.month:
+        final row = await (db.select(db.months)..where((row) => row.id.equals(id))).getSingleOrNull();
+        return row == null ? null : _month(row).toJson();
+      case RecordType.monthItem:
+        final row = await (db.select(db.monthItems)..where((row) => row.id.equals(id))).getSingleOrNull();
+        return row == null ? null : _item(row).toJson();
+      case RecordType.dailySpend:
+        final row = await (db.select(db.dailySpends)..where((row) => row.id.equals(id))).getSingleOrNull();
+        return row == null ? null : _spend(row).toJson();
+      case RecordType.templateItem:
+        final row = await (db.select(db.templateItems)..where((row) => row.id.equals(id))).getSingleOrNull();
+        return row == null ? null : _templateItem(row).toJson();
+    }
+  }
+
+  /// Writes a whole record over the one with its id, or adds it, with none of the rules an edit goes through.
+  ///
+  /// Written as companions: updating with a row leaves its null columns as they were.
+  Future<void> putRecord(RecordType type, Json json) async {
+    switch (type) {
+      case RecordType.month:
+        final month = Month.fromJson(json);
+        await db.into(db.months).insertOnConflictUpdate(MonthRow(
+              id: month.id,
+              year: month.year,
+              month: month.month,
+              mainCurrency: month.mainCurrency.code,
+              lockedRates: jsonEncode(ratesToJson(month.lockedRates)),
+              activeDay: month.activeDay,
+              note: month.note,
+              createdAt: month.createdAt,
+            ).toCompanion(false));
+      case RecordType.monthItem:
+        final item = MonthItem.fromJson(json);
+        final old = await (db.select(db.monthItems)..where((row) => row.id.equals(item.id))).getSingleOrNull();
+        // The template item may have been made elsewhere and not be here yet; the next pull brings the link.
+        final linked = item.templateItemId != null && await record(RecordType.templateItem, item.templateItemId!) != null;
+        await db.into(db.monthItems).insertOnConflictUpdate(MonthItemRow(
+              id: item.id,
+              monthId: item.monthId,
+              templateItemId: linked ? item.templateItemId : null,
+              name: item.name,
+              currency: item.currency.code,
+              kind: item.kind.name,
+              amount: item.amount,
+              expression: item.expression,
+              paid: item.paid,
+              needsReview: item.needsReview,
+              position: item.position,
+              createdAt: old?.createdAt ?? _now(),
+            ).toCompanion(false));
+      case RecordType.dailySpend:
+        final spend = DailySpend.fromJson(json);
+        await db.into(db.dailySpends).insertOnConflictUpdate(DailySpendRow(
+              id: spend.id,
+              monthId: spend.monthId,
+              day: spend.day,
+              currency: spend.currency.code,
+              amount: spend.amount,
+              expression: spend.expression,
+              note: spend.note,
+              createdAt: spend.createdAt,
+            ).toCompanion(false));
+      case RecordType.templateItem:
+        final item = TemplateItem.fromJson(json);
+        final old = await (db.select(db.templateItems)..where((row) => row.id.equals(item.id))).getSingleOrNull();
+        await db.into(db.templateItems).insertOnConflictUpdate(TemplateItemRow(
+              id: item.id,
+              name: item.name,
+              currency: item.currency.code,
+              kind: item.kind.name,
+              amount: item.amount,
+              expression: item.expression,
+              variable: item.variable,
+              position: item.position,
+              createdAt: old?.createdAt ?? _now(),
+            ).toCompanion(false));
+    }
+  }
+
+  Future<void> removeRecord(RecordType type, String id) => switch (type) {
+        RecordType.month => (db.delete(db.months)..where((row) => row.id.equals(id))).go(),
+        RecordType.monthItem => (db.delete(db.monthItems)..where((row) => row.id.equals(id))).go(),
+        RecordType.dailySpend => (db.delete(db.dailySpends)..where((row) => row.id.equals(id))).go(),
+        RecordType.templateItem => (db.delete(db.templateItems)..where((row) => row.id.equals(id))).go(),
+      };
 
   /* ---------------------------- Export and import -------------------------- */
 

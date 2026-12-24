@@ -11,6 +11,7 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:maimoni/api/client.dart';
 import 'package:maimoni/api/models.dart';
+import 'package:maimoni/data/repository.dart';
 import 'package:maimoni/domain/summary.dart';
 import 'package:maimoni/main.dart';
 import 'package:maimoni/state/currencies_store.dart';
@@ -322,6 +323,8 @@ Future<void> main() async {
   // The same seam the tests use to answer the app's requests.
   // ignore: invalid_use_of_visible_for_testing_member
   Api.instance.httpClient = MockClient(_serve);
+  // The fake server has the data, so nothing is copied to the device.
+  accountOverride = Api.instance;
   await Future.wait([initializeDateFormatting('pt_BR'), ThemeController.instance.load()]);
   const signedOut = bool.fromEnvironment('PREVIEW_SIGNED_OUT');
   if (_onboarding) {

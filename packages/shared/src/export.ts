@@ -13,10 +13,11 @@ export const dataExportSchema = z.object({
   version: z.literal(1),
   exportedAt: z.iso.datetime(),
   currencies: z.array(userCurrencySchema.omit({ inUse: true })),
-  template: z.array(templateItemSchema),
-  months: z.array(monthSchema.extend({
-    items: z.array(monthItemSchema),
-    spends: z.array(dailySpendSchema),
+  // Record versions only mean something to the server that counts them, so they stay out of the file.
+  template: z.array(templateItemSchema.omit({ version: true })),
+  months: z.array(monthSchema.omit({ version: true }).extend({
+    items: z.array(monthItemSchema.omit({ version: true })),
+    spends: z.array(dailySpendSchema.omit({ version: true })),
   })),
 })
 export type DataExport = z.infer<typeof dataExportSchema>
