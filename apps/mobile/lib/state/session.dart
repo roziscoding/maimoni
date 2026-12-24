@@ -34,6 +34,7 @@ class Session extends ChangeNotifier {
 
   static const _pendingKey = 'pending_sign_outs';
   static const _onboardedKey = 'session_onboarded';
+  static const _userIdKey = 'session_user_id';
 
   String? _token;
   List<String> _pendingSignOuts = [];
@@ -48,6 +49,11 @@ class Session extends ChangeNotifier {
   /// while nothing is known.
   bool get onboarded => _onboarded ?? true;
 
+  /// Whose session it is, once the server said so. Kept with the token, so the copy of the account's
+  /// data on the device can be opened offline; `null` right after signing in.
+  String? get userId => _userId;
+  String? _userId;
+
   String? get token => _token;
   SessionUser? get user => _user;
   bool get signedIn => _token != null;
@@ -61,6 +67,7 @@ class Session extends ChangeNotifier {
   Future<void> load() async {
     try {
       _token = await _storage.read(key: _key);
+      _userId = await _storage.read(key: _userIdKey);
       final onboarded = await _storage.read(key: _onboardedKey);
       _onboarded = onboarded == null ? null : onboarded == 'true';
       final pending = await _storage.read(key: _pendingKey);
@@ -104,6 +111,16 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setUserId(String? value) async {
+    if (value == _userId) return;
+    _userId = value;
+    try {
+      await _storage.write(key: _userIdKey, value: value);
+    } catch (_) {
+      // Not persisted; the next start asks the server again.
+    }
+  }
+
   void setUser(SessionUser? user) {
     _user = user;
     if (user != null) _rememberOnboarded(user.onboarded);
@@ -140,6 +157,7 @@ class Session extends ChangeNotifier {
     _user = null;
     _expired = expired;
     _rememberOnboarded(null);
+    unawaited(setUserId(null));
     unawaited(_persist());
     notifyListeners();
   }

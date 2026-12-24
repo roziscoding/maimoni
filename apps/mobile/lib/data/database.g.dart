@@ -3093,6 +3093,1267 @@ class MetaCompanion extends UpdateCompanion<MetaRow> {
   }
 }
 
+class $RecordVersionsTable extends RecordVersions
+    with TableInfo<$RecordVersionsTable, RecordVersionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecordVersionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _recordIdMeta = const VerificationMeta(
+    'recordId',
+  );
+  @override
+  late final GeneratedColumn<String> recordId = GeneratedColumn<String>(
+    'record_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [recordId, version];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'record_versions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecordVersionRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('record_id')) {
+      context.handle(
+        _recordIdMeta,
+        recordId.isAcceptableOrUnknown(data['record_id']!, _recordIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordIdMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {recordId};
+  @override
+  RecordVersionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecordVersionRow(
+      recordId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}record_id'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+    );
+  }
+
+  @override
+  $RecordVersionsTable createAlias(String alias) {
+    return $RecordVersionsTable(attachedDatabase, alias);
+  }
+}
+
+class RecordVersionRow extends DataClass
+    implements Insertable<RecordVersionRow> {
+  final String recordId;
+  final int version;
+  const RecordVersionRow({required this.recordId, required this.version});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['record_id'] = Variable<String>(recordId);
+    map['version'] = Variable<int>(version);
+    return map;
+  }
+
+  RecordVersionsCompanion toCompanion(bool nullToAbsent) {
+    return RecordVersionsCompanion(
+      recordId: Value(recordId),
+      version: Value(version),
+    );
+  }
+
+  factory RecordVersionRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecordVersionRow(
+      recordId: serializer.fromJson<String>(json['recordId']),
+      version: serializer.fromJson<int>(json['version']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'recordId': serializer.toJson<String>(recordId),
+      'version': serializer.toJson<int>(version),
+    };
+  }
+
+  RecordVersionRow copyWith({String? recordId, int? version}) =>
+      RecordVersionRow(
+        recordId: recordId ?? this.recordId,
+        version: version ?? this.version,
+      );
+  RecordVersionRow copyWithCompanion(RecordVersionsCompanion data) {
+    return RecordVersionRow(
+      recordId: data.recordId.present ? data.recordId.value : this.recordId,
+      version: data.version.present ? data.version.value : this.version,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecordVersionRow(')
+          ..write('recordId: $recordId, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(recordId, version);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecordVersionRow &&
+          other.recordId == this.recordId &&
+          other.version == this.version);
+}
+
+class RecordVersionsCompanion extends UpdateCompanion<RecordVersionRow> {
+  final Value<String> recordId;
+  final Value<int> version;
+  final Value<int> rowid;
+  const RecordVersionsCompanion({
+    this.recordId = const Value.absent(),
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecordVersionsCompanion.insert({
+    required String recordId,
+    required int version,
+    this.rowid = const Value.absent(),
+  }) : recordId = Value(recordId),
+       version = Value(version);
+  static Insertable<RecordVersionRow> custom({
+    Expression<String>? recordId,
+    Expression<int>? version,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (recordId != null) 'record_id': recordId,
+      if (version != null) 'version': version,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecordVersionsCompanion copyWith({
+    Value<String>? recordId,
+    Value<int>? version,
+    Value<int>? rowid,
+  }) {
+    return RecordVersionsCompanion(
+      recordId: recordId ?? this.recordId,
+      version: version ?? this.version,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (recordId.present) {
+      map['record_id'] = Variable<String>(recordId.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecordVersionsCompanion(')
+          ..write('recordId: $recordId, ')
+          ..write('version: $version, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OutboxTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _seqMeta = const VerificationMeta('seq');
+  @override
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+    'seq',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _recordIdMeta = const VerificationMeta(
+    'recordId',
+  );
+  @override
+  late final GeneratedColumn<String> recordId = GeneratedColumn<String>(
+    'record_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<RecordType, String> type =
+      GeneratedColumn<String>(
+        'type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<RecordType>($OutboxTable.$convertertype);
+  @override
+  late final GeneratedColumnWithTypeConverter<OutboxOp, String> op =
+      GeneratedColumn<String>(
+        'op',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<OutboxOp>($OutboxTable.$converterop);
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  @override
+  late final GeneratedColumn<int> year = GeneratedColumn<int>(
+    'year',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<int> month = GeneratedColumn<int>(
+    'month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _baseMeta = const VerificationMeta('base');
+  @override
+  late final GeneratedColumn<String> base = GeneratedColumn<String>(
+    'base',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sentMeta = const VerificationMeta('sent');
+  @override
+  late final GeneratedColumn<String> sent = GeneratedColumn<String>(
+    'sent',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    seq,
+    recordId,
+    type,
+    op,
+    year,
+    month,
+    base,
+    sent,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'outbox';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OutboxRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('seq')) {
+      context.handle(
+        _seqMeta,
+        seq.isAcceptableOrUnknown(data['seq']!, _seqMeta),
+      );
+    }
+    if (data.containsKey('record_id')) {
+      context.handle(
+        _recordIdMeta,
+        recordId.isAcceptableOrUnknown(data['record_id']!, _recordIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordIdMeta);
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    }
+    if (data.containsKey('base')) {
+      context.handle(
+        _baseMeta,
+        base.isAcceptableOrUnknown(data['base']!, _baseMeta),
+      );
+    }
+    if (data.containsKey('sent')) {
+      context.handle(
+        _sentMeta,
+        sent.isAcceptableOrUnknown(data['sent']!, _sentMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {seq};
+  @override
+  OutboxRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OutboxRow(
+      seq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seq'],
+      )!,
+      recordId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}record_id'],
+      )!,
+      type: $OutboxTable.$convertertype.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}type'],
+        )!,
+      ),
+      op: $OutboxTable.$converterop.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}op'],
+        )!,
+      ),
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}year'],
+      ),
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}month'],
+      ),
+      base: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base'],
+      ),
+      sent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sent'],
+      ),
+    );
+  }
+
+  @override
+  $OutboxTable createAlias(String alias) {
+    return $OutboxTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<RecordType, String, String> $convertertype =
+      const EnumNameConverter<RecordType>(RecordType.values);
+  static JsonTypeConverter2<OutboxOp, String, String> $converterop =
+      const EnumNameConverter<OutboxOp>(OutboxOp.values);
+}
+
+class OutboxRow extends DataClass implements Insertable<OutboxRow> {
+  /// The order they are sent in.
+  final int seq;
+  final String recordId;
+  final RecordType type;
+  final OutboxOp op;
+
+  /// The month the record is in; null for a template item.
+  final int? year;
+  final int? month;
+
+  /// JSON of the record as the server last answered it; null for one it never answered.
+  final String? base;
+
+  /// JSON of the record as last sent, while the answer is unknown: the server may or may not have it.
+  final String? sent;
+  const OutboxRow({
+    required this.seq,
+    required this.recordId,
+    required this.type,
+    required this.op,
+    this.year,
+    this.month,
+    this.base,
+    this.sent,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['seq'] = Variable<int>(seq);
+    map['record_id'] = Variable<String>(recordId);
+    {
+      map['type'] = Variable<String>($OutboxTable.$convertertype.toSql(type));
+    }
+    {
+      map['op'] = Variable<String>($OutboxTable.$converterop.toSql(op));
+    }
+    if (!nullToAbsent || year != null) {
+      map['year'] = Variable<int>(year);
+    }
+    if (!nullToAbsent || month != null) {
+      map['month'] = Variable<int>(month);
+    }
+    if (!nullToAbsent || base != null) {
+      map['base'] = Variable<String>(base);
+    }
+    if (!nullToAbsent || sent != null) {
+      map['sent'] = Variable<String>(sent);
+    }
+    return map;
+  }
+
+  OutboxCompanion toCompanion(bool nullToAbsent) {
+    return OutboxCompanion(
+      seq: Value(seq),
+      recordId: Value(recordId),
+      type: Value(type),
+      op: Value(op),
+      year: year == null && nullToAbsent ? const Value.absent() : Value(year),
+      month: month == null && nullToAbsent
+          ? const Value.absent()
+          : Value(month),
+      base: base == null && nullToAbsent ? const Value.absent() : Value(base),
+      sent: sent == null && nullToAbsent ? const Value.absent() : Value(sent),
+    );
+  }
+
+  factory OutboxRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OutboxRow(
+      seq: serializer.fromJson<int>(json['seq']),
+      recordId: serializer.fromJson<String>(json['recordId']),
+      type: $OutboxTable.$convertertype.fromJson(
+        serializer.fromJson<String>(json['type']),
+      ),
+      op: $OutboxTable.$converterop.fromJson(
+        serializer.fromJson<String>(json['op']),
+      ),
+      year: serializer.fromJson<int?>(json['year']),
+      month: serializer.fromJson<int?>(json['month']),
+      base: serializer.fromJson<String?>(json['base']),
+      sent: serializer.fromJson<String?>(json['sent']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'seq': serializer.toJson<int>(seq),
+      'recordId': serializer.toJson<String>(recordId),
+      'type': serializer.toJson<String>(
+        $OutboxTable.$convertertype.toJson(type),
+      ),
+      'op': serializer.toJson<String>($OutboxTable.$converterop.toJson(op)),
+      'year': serializer.toJson<int?>(year),
+      'month': serializer.toJson<int?>(month),
+      'base': serializer.toJson<String?>(base),
+      'sent': serializer.toJson<String?>(sent),
+    };
+  }
+
+  OutboxRow copyWith({
+    int? seq,
+    String? recordId,
+    RecordType? type,
+    OutboxOp? op,
+    Value<int?> year = const Value.absent(),
+    Value<int?> month = const Value.absent(),
+    Value<String?> base = const Value.absent(),
+    Value<String?> sent = const Value.absent(),
+  }) => OutboxRow(
+    seq: seq ?? this.seq,
+    recordId: recordId ?? this.recordId,
+    type: type ?? this.type,
+    op: op ?? this.op,
+    year: year.present ? year.value : this.year,
+    month: month.present ? month.value : this.month,
+    base: base.present ? base.value : this.base,
+    sent: sent.present ? sent.value : this.sent,
+  );
+  OutboxRow copyWithCompanion(OutboxCompanion data) {
+    return OutboxRow(
+      seq: data.seq.present ? data.seq.value : this.seq,
+      recordId: data.recordId.present ? data.recordId.value : this.recordId,
+      type: data.type.present ? data.type.value : this.type,
+      op: data.op.present ? data.op.value : this.op,
+      year: data.year.present ? data.year.value : this.year,
+      month: data.month.present ? data.month.value : this.month,
+      base: data.base.present ? data.base.value : this.base,
+      sent: data.sent.present ? data.sent.value : this.sent,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OutboxRow(')
+          ..write('seq: $seq, ')
+          ..write('recordId: $recordId, ')
+          ..write('type: $type, ')
+          ..write('op: $op, ')
+          ..write('year: $year, ')
+          ..write('month: $month, ')
+          ..write('base: $base, ')
+          ..write('sent: $sent')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(seq, recordId, type, op, year, month, base, sent);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OutboxRow &&
+          other.seq == this.seq &&
+          other.recordId == this.recordId &&
+          other.type == this.type &&
+          other.op == this.op &&
+          other.year == this.year &&
+          other.month == this.month &&
+          other.base == this.base &&
+          other.sent == this.sent);
+}
+
+class OutboxCompanion extends UpdateCompanion<OutboxRow> {
+  final Value<int> seq;
+  final Value<String> recordId;
+  final Value<RecordType> type;
+  final Value<OutboxOp> op;
+  final Value<int?> year;
+  final Value<int?> month;
+  final Value<String?> base;
+  final Value<String?> sent;
+  const OutboxCompanion({
+    this.seq = const Value.absent(),
+    this.recordId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.op = const Value.absent(),
+    this.year = const Value.absent(),
+    this.month = const Value.absent(),
+    this.base = const Value.absent(),
+    this.sent = const Value.absent(),
+  });
+  OutboxCompanion.insert({
+    this.seq = const Value.absent(),
+    required String recordId,
+    required RecordType type,
+    required OutboxOp op,
+    this.year = const Value.absent(),
+    this.month = const Value.absent(),
+    this.base = const Value.absent(),
+    this.sent = const Value.absent(),
+  }) : recordId = Value(recordId),
+       type = Value(type),
+       op = Value(op);
+  static Insertable<OutboxRow> custom({
+    Expression<int>? seq,
+    Expression<String>? recordId,
+    Expression<String>? type,
+    Expression<String>? op,
+    Expression<int>? year,
+    Expression<int>? month,
+    Expression<String>? base,
+    Expression<String>? sent,
+  }) {
+    return RawValuesInsertable({
+      if (seq != null) 'seq': seq,
+      if (recordId != null) 'record_id': recordId,
+      if (type != null) 'type': type,
+      if (op != null) 'op': op,
+      if (year != null) 'year': year,
+      if (month != null) 'month': month,
+      if (base != null) 'base': base,
+      if (sent != null) 'sent': sent,
+    });
+  }
+
+  OutboxCompanion copyWith({
+    Value<int>? seq,
+    Value<String>? recordId,
+    Value<RecordType>? type,
+    Value<OutboxOp>? op,
+    Value<int?>? year,
+    Value<int?>? month,
+    Value<String?>? base,
+    Value<String?>? sent,
+  }) {
+    return OutboxCompanion(
+      seq: seq ?? this.seq,
+      recordId: recordId ?? this.recordId,
+      type: type ?? this.type,
+      op: op ?? this.op,
+      year: year ?? this.year,
+      month: month ?? this.month,
+      base: base ?? this.base,
+      sent: sent ?? this.sent,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (seq.present) {
+      map['seq'] = Variable<int>(seq.value);
+    }
+    if (recordId.present) {
+      map['record_id'] = Variable<String>(recordId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(
+        $OutboxTable.$convertertype.toSql(type.value),
+      );
+    }
+    if (op.present) {
+      map['op'] = Variable<String>($OutboxTable.$converterop.toSql(op.value));
+    }
+    if (year.present) {
+      map['year'] = Variable<int>(year.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<int>(month.value);
+    }
+    if (base.present) {
+      map['base'] = Variable<String>(base.value);
+    }
+    if (sent.present) {
+      map['sent'] = Variable<String>(sent.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OutboxCompanion(')
+          ..write('seq: $seq, ')
+          ..write('recordId: $recordId, ')
+          ..write('type: $type, ')
+          ..write('op: $op, ')
+          ..write('year: $year, ')
+          ..write('month: $month, ')
+          ..write('base: $base, ')
+          ..write('sent: $sent')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ConflictsTable extends Conflicts
+    with TableInfo<$ConflictsTable, ConflictRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ConflictsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _recordIdMeta = const VerificationMeta(
+    'recordId',
+  );
+  @override
+  late final GeneratedColumn<String> recordId = GeneratedColumn<String>(
+    'record_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<RecordType, String> type =
+      GeneratedColumn<String>(
+        'type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<RecordType>($ConflictsTable.$convertertype);
+  @override
+  late final GeneratedColumnWithTypeConverter<ConflictKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ConflictKind>($ConflictsTable.$converterkind);
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  @override
+  late final GeneratedColumn<int> year = GeneratedColumn<int>(
+    'year',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<int> month = GeneratedColumn<int>(
+    'month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mineMeta = const VerificationMeta('mine');
+  @override
+  late final GeneratedColumn<String> mine = GeneratedColumn<String>(
+    'mine',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lostMeta = const VerificationMeta('lost');
+  @override
+  late final GeneratedColumn<String> lost = GeneratedColumn<String>(
+    'lost',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _messageMeta = const VerificationMeta(
+    'message',
+  );
+  @override
+  late final GeneratedColumn<String> message = GeneratedColumn<String>(
+    'message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    recordId,
+    type,
+    kind,
+    year,
+    month,
+    mine,
+    lost,
+    message,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'conflicts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ConflictRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('record_id')) {
+      context.handle(
+        _recordIdMeta,
+        recordId.isAcceptableOrUnknown(data['record_id']!, _recordIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordIdMeta);
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    }
+    if (data.containsKey('mine')) {
+      context.handle(
+        _mineMeta,
+        mine.isAcceptableOrUnknown(data['mine']!, _mineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mineMeta);
+    }
+    if (data.containsKey('lost')) {
+      context.handle(
+        _lostMeta,
+        lost.isAcceptableOrUnknown(data['lost']!, _lostMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lostMeta);
+    }
+    if (data.containsKey('message')) {
+      context.handle(
+        _messageMeta,
+        message.isAcceptableOrUnknown(data['message']!, _messageMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ConflictRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ConflictRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      recordId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}record_id'],
+      )!,
+      type: $ConflictsTable.$convertertype.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}type'],
+        )!,
+      ),
+      kind: $ConflictsTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}year'],
+      ),
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}month'],
+      ),
+      mine: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mine'],
+      )!,
+      lost: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lost'],
+      )!,
+      message: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message'],
+      ),
+    );
+  }
+
+  @override
+  $ConflictsTable createAlias(String alias) {
+    return $ConflictsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<RecordType, String, String> $convertertype =
+      const EnumNameConverter<RecordType>(RecordType.values);
+  static JsonTypeConverter2<ConflictKind, String, String> $converterkind =
+      const EnumNameConverter<ConflictKind>(ConflictKind.values);
+}
+
+class ConflictRow extends DataClass implements Insertable<ConflictRow> {
+  final int id;
+  final String recordId;
+  final RecordType type;
+  final ConflictKind kind;
+  final int? year;
+  final int? month;
+
+  /// JSON of the whole record as it was here.
+  final String mine;
+
+  /// JSON of the fields that lost, which "use mine" writes back for an edit. Empty when it was the whole record.
+  final String lost;
+  final String? message;
+  const ConflictRow({
+    required this.id,
+    required this.recordId,
+    required this.type,
+    required this.kind,
+    this.year,
+    this.month,
+    required this.mine,
+    required this.lost,
+    this.message,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['record_id'] = Variable<String>(recordId);
+    {
+      map['type'] = Variable<String>(
+        $ConflictsTable.$convertertype.toSql(type),
+      );
+    }
+    {
+      map['kind'] = Variable<String>(
+        $ConflictsTable.$converterkind.toSql(kind),
+      );
+    }
+    if (!nullToAbsent || year != null) {
+      map['year'] = Variable<int>(year);
+    }
+    if (!nullToAbsent || month != null) {
+      map['month'] = Variable<int>(month);
+    }
+    map['mine'] = Variable<String>(mine);
+    map['lost'] = Variable<String>(lost);
+    if (!nullToAbsent || message != null) {
+      map['message'] = Variable<String>(message);
+    }
+    return map;
+  }
+
+  ConflictsCompanion toCompanion(bool nullToAbsent) {
+    return ConflictsCompanion(
+      id: Value(id),
+      recordId: Value(recordId),
+      type: Value(type),
+      kind: Value(kind),
+      year: year == null && nullToAbsent ? const Value.absent() : Value(year),
+      month: month == null && nullToAbsent
+          ? const Value.absent()
+          : Value(month),
+      mine: Value(mine),
+      lost: Value(lost),
+      message: message == null && nullToAbsent
+          ? const Value.absent()
+          : Value(message),
+    );
+  }
+
+  factory ConflictRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ConflictRow(
+      id: serializer.fromJson<int>(json['id']),
+      recordId: serializer.fromJson<String>(json['recordId']),
+      type: $ConflictsTable.$convertertype.fromJson(
+        serializer.fromJson<String>(json['type']),
+      ),
+      kind: $ConflictsTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      year: serializer.fromJson<int?>(json['year']),
+      month: serializer.fromJson<int?>(json['month']),
+      mine: serializer.fromJson<String>(json['mine']),
+      lost: serializer.fromJson<String>(json['lost']),
+      message: serializer.fromJson<String?>(json['message']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'recordId': serializer.toJson<String>(recordId),
+      'type': serializer.toJson<String>(
+        $ConflictsTable.$convertertype.toJson(type),
+      ),
+      'kind': serializer.toJson<String>(
+        $ConflictsTable.$converterkind.toJson(kind),
+      ),
+      'year': serializer.toJson<int?>(year),
+      'month': serializer.toJson<int?>(month),
+      'mine': serializer.toJson<String>(mine),
+      'lost': serializer.toJson<String>(lost),
+      'message': serializer.toJson<String?>(message),
+    };
+  }
+
+  ConflictRow copyWith({
+    int? id,
+    String? recordId,
+    RecordType? type,
+    ConflictKind? kind,
+    Value<int?> year = const Value.absent(),
+    Value<int?> month = const Value.absent(),
+    String? mine,
+    String? lost,
+    Value<String?> message = const Value.absent(),
+  }) => ConflictRow(
+    id: id ?? this.id,
+    recordId: recordId ?? this.recordId,
+    type: type ?? this.type,
+    kind: kind ?? this.kind,
+    year: year.present ? year.value : this.year,
+    month: month.present ? month.value : this.month,
+    mine: mine ?? this.mine,
+    lost: lost ?? this.lost,
+    message: message.present ? message.value : this.message,
+  );
+  ConflictRow copyWithCompanion(ConflictsCompanion data) {
+    return ConflictRow(
+      id: data.id.present ? data.id.value : this.id,
+      recordId: data.recordId.present ? data.recordId.value : this.recordId,
+      type: data.type.present ? data.type.value : this.type,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      year: data.year.present ? data.year.value : this.year,
+      month: data.month.present ? data.month.value : this.month,
+      mine: data.mine.present ? data.mine.value : this.mine,
+      lost: data.lost.present ? data.lost.value : this.lost,
+      message: data.message.present ? data.message.value : this.message,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConflictRow(')
+          ..write('id: $id, ')
+          ..write('recordId: $recordId, ')
+          ..write('type: $type, ')
+          ..write('kind: $kind, ')
+          ..write('year: $year, ')
+          ..write('month: $month, ')
+          ..write('mine: $mine, ')
+          ..write('lost: $lost, ')
+          ..write('message: $message')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, recordId, type, kind, year, month, mine, lost, message);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConflictRow &&
+          other.id == this.id &&
+          other.recordId == this.recordId &&
+          other.type == this.type &&
+          other.kind == this.kind &&
+          other.year == this.year &&
+          other.month == this.month &&
+          other.mine == this.mine &&
+          other.lost == this.lost &&
+          other.message == this.message);
+}
+
+class ConflictsCompanion extends UpdateCompanion<ConflictRow> {
+  final Value<int> id;
+  final Value<String> recordId;
+  final Value<RecordType> type;
+  final Value<ConflictKind> kind;
+  final Value<int?> year;
+  final Value<int?> month;
+  final Value<String> mine;
+  final Value<String> lost;
+  final Value<String?> message;
+  const ConflictsCompanion({
+    this.id = const Value.absent(),
+    this.recordId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.year = const Value.absent(),
+    this.month = const Value.absent(),
+    this.mine = const Value.absent(),
+    this.lost = const Value.absent(),
+    this.message = const Value.absent(),
+  });
+  ConflictsCompanion.insert({
+    this.id = const Value.absent(),
+    required String recordId,
+    required RecordType type,
+    required ConflictKind kind,
+    this.year = const Value.absent(),
+    this.month = const Value.absent(),
+    required String mine,
+    required String lost,
+    this.message = const Value.absent(),
+  }) : recordId = Value(recordId),
+       type = Value(type),
+       kind = Value(kind),
+       mine = Value(mine),
+       lost = Value(lost);
+  static Insertable<ConflictRow> custom({
+    Expression<int>? id,
+    Expression<String>? recordId,
+    Expression<String>? type,
+    Expression<String>? kind,
+    Expression<int>? year,
+    Expression<int>? month,
+    Expression<String>? mine,
+    Expression<String>? lost,
+    Expression<String>? message,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (recordId != null) 'record_id': recordId,
+      if (type != null) 'type': type,
+      if (kind != null) 'kind': kind,
+      if (year != null) 'year': year,
+      if (month != null) 'month': month,
+      if (mine != null) 'mine': mine,
+      if (lost != null) 'lost': lost,
+      if (message != null) 'message': message,
+    });
+  }
+
+  ConflictsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? recordId,
+    Value<RecordType>? type,
+    Value<ConflictKind>? kind,
+    Value<int?>? year,
+    Value<int?>? month,
+    Value<String>? mine,
+    Value<String>? lost,
+    Value<String?>? message,
+  }) {
+    return ConflictsCompanion(
+      id: id ?? this.id,
+      recordId: recordId ?? this.recordId,
+      type: type ?? this.type,
+      kind: kind ?? this.kind,
+      year: year ?? this.year,
+      month: month ?? this.month,
+      mine: mine ?? this.mine,
+      lost: lost ?? this.lost,
+      message: message ?? this.message,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (recordId.present) {
+      map['record_id'] = Variable<String>(recordId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(
+        $ConflictsTable.$convertertype.toSql(type.value),
+      );
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $ConflictsTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (year.present) {
+      map['year'] = Variable<int>(year.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<int>(month.value);
+    }
+    if (mine.present) {
+      map['mine'] = Variable<String>(mine.value);
+    }
+    if (lost.present) {
+      map['lost'] = Variable<String>(lost.value);
+    }
+    if (message.present) {
+      map['message'] = Variable<String>(message.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConflictsCompanion(')
+          ..write('id: $id, ')
+          ..write('recordId: $recordId, ')
+          ..write('type: $type, ')
+          ..write('kind: $kind, ')
+          ..write('year: $year, ')
+          ..write('month: $month, ')
+          ..write('mine: $mine, ')
+          ..write('lost: $lost, ')
+          ..write('message: $message')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LocalDatabase extends GeneratedDatabase {
   _$LocalDatabase(QueryExecutor e) : super(e);
   $LocalDatabaseManager get managers => $LocalDatabaseManager(this);
@@ -3103,6 +4364,9 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
   late final $DailySpendsTable dailySpends = $DailySpendsTable(this);
   late final $StoredRatesTable storedRates = $StoredRatesTable(this);
   late final $MetaTable meta = $MetaTable(this);
+  late final $RecordVersionsTable recordVersions = $RecordVersionsTable(this);
+  late final $OutboxTable outbox = $OutboxTable(this);
+  late final $ConflictsTable conflicts = $ConflictsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3115,6 +4379,9 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
     dailySpends,
     storedRates,
     meta,
+    recordVersions,
+    outbox,
+    conflicts,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5383,6 +6650,697 @@ typedef $$MetaTableProcessedTableManager =
       MetaRow,
       PrefetchHooks Function()
     >;
+typedef $$RecordVersionsTableCreateCompanionBuilder =
+    RecordVersionsCompanion Function({
+      required String recordId,
+      required int version,
+      Value<int> rowid,
+    });
+typedef $$RecordVersionsTableUpdateCompanionBuilder =
+    RecordVersionsCompanion Function({
+      Value<String> recordId,
+      Value<int> version,
+      Value<int> rowid,
+    });
+
+class $$RecordVersionsTableFilterComposer
+    extends Composer<_$LocalDatabase, $RecordVersionsTable> {
+  $$RecordVersionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecordVersionsTableOrderingComposer
+    extends Composer<_$LocalDatabase, $RecordVersionsTable> {
+  $$RecordVersionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecordVersionsTableAnnotationComposer
+    extends Composer<_$LocalDatabase, $RecordVersionsTable> {
+  $$RecordVersionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get recordId =>
+      $composableBuilder(column: $table.recordId, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+}
+
+class $$RecordVersionsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $RecordVersionsTable,
+          RecordVersionRow,
+          $$RecordVersionsTableFilterComposer,
+          $$RecordVersionsTableOrderingComposer,
+          $$RecordVersionsTableAnnotationComposer,
+          $$RecordVersionsTableCreateCompanionBuilder,
+          $$RecordVersionsTableUpdateCompanionBuilder,
+          (
+            RecordVersionRow,
+            BaseReferences<
+              _$LocalDatabase,
+              $RecordVersionsTable,
+              RecordVersionRow
+            >,
+          ),
+          RecordVersionRow,
+          PrefetchHooks Function()
+        > {
+  $$RecordVersionsTableTableManager(
+    _$LocalDatabase db,
+    $RecordVersionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecordVersionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecordVersionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RecordVersionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> recordId = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecordVersionsCompanion(
+                recordId: recordId,
+                version: version,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String recordId,
+                required int version,
+                Value<int> rowid = const Value.absent(),
+              }) => RecordVersionsCompanion.insert(
+                recordId: recordId,
+                version: version,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RecordVersionsTable, RecordVersionRow>(table),
+                  BaseReferences<
+                    _$LocalDatabase,
+                    $RecordVersionsTable,
+                    RecordVersionRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecordVersionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $RecordVersionsTable,
+      RecordVersionRow,
+      $$RecordVersionsTableFilterComposer,
+      $$RecordVersionsTableOrderingComposer,
+      $$RecordVersionsTableAnnotationComposer,
+      $$RecordVersionsTableCreateCompanionBuilder,
+      $$RecordVersionsTableUpdateCompanionBuilder,
+      (
+        RecordVersionRow,
+        BaseReferences<_$LocalDatabase, $RecordVersionsTable, RecordVersionRow>,
+      ),
+      RecordVersionRow,
+      PrefetchHooks Function()
+    >;
+typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
+  Value<int> seq,
+  required String recordId,
+  required RecordType type,
+  required OutboxOp op,
+  Value<int?> year,
+  Value<int?> month,
+  Value<String?> base,
+  Value<String?> sent,
+});
+typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
+  Value<int> seq,
+  Value<String> recordId,
+  Value<RecordType> type,
+  Value<OutboxOp> op,
+  Value<int?> year,
+  Value<int?> month,
+  Value<String?> base,
+  Value<String?> sent,
+});
+
+class $$OutboxTableFilterComposer
+    extends Composer<_$LocalDatabase, $OutboxTable> {
+  $$OutboxTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get seq => $composableBuilder(
+    column: $table.seq,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<RecordType, RecordType, String> get type =>
+      $composableBuilder(
+        column: $table.type,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<OutboxOp, OutboxOp, String> get op =>
+      $composableBuilder(
+        column: $table.op,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get base => $composableBuilder(
+    column: $table.base,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sent => $composableBuilder(
+    column: $table.sent,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OutboxTableOrderingComposer
+    extends Composer<_$LocalDatabase, $OutboxTable> {
+  $$OutboxTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get seq => $composableBuilder(
+    column: $table.seq,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get op => $composableBuilder(
+    column: $table.op,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get base => $composableBuilder(
+    column: $table.base,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sent => $composableBuilder(
+    column: $table.sent,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OutboxTableAnnotationComposer
+    extends Composer<_$LocalDatabase, $OutboxTable> {
+  $$OutboxTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get seq =>
+      $composableBuilder(column: $table.seq, builder: (column) => column);
+
+  GeneratedColumn<String> get recordId =>
+      $composableBuilder(column: $table.recordId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<RecordType, String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<OutboxOp, String> get op =>
+      $composableBuilder(column: $table.op, builder: (column) => column);
+
+  GeneratedColumn<int> get year =>
+      $composableBuilder(column: $table.year, builder: (column) => column);
+
+  GeneratedColumn<int> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get base =>
+      $composableBuilder(column: $table.base, builder: (column) => column);
+
+  GeneratedColumn<String> get sent =>
+      $composableBuilder(column: $table.sent, builder: (column) => column);
+}
+
+class $$OutboxTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $OutboxTable,
+          OutboxRow,
+          $$OutboxTableFilterComposer,
+          $$OutboxTableOrderingComposer,
+          $$OutboxTableAnnotationComposer,
+          $$OutboxTableCreateCompanionBuilder,
+          $$OutboxTableUpdateCompanionBuilder,
+          (OutboxRow, BaseReferences<_$LocalDatabase, $OutboxTable, OutboxRow>),
+          OutboxRow,
+          PrefetchHooks Function()
+        > {
+  $$OutboxTableTableManager(_$LocalDatabase db, $OutboxTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OutboxTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OutboxTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OutboxTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> seq = const Value.absent(),
+                Value<String> recordId = const Value.absent(),
+                Value<RecordType> type = const Value.absent(),
+                Value<OutboxOp> op = const Value.absent(),
+                Value<int?> year = const Value.absent(),
+                Value<int?> month = const Value.absent(),
+                Value<String?> base = const Value.absent(),
+                Value<String?> sent = const Value.absent(),
+              }) => OutboxCompanion(
+                seq: seq,
+                recordId: recordId,
+                type: type,
+                op: op,
+                year: year,
+                month: month,
+                base: base,
+                sent: sent,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> seq = const Value.absent(),
+                required String recordId,
+                required RecordType type,
+                required OutboxOp op,
+                Value<int?> year = const Value.absent(),
+                Value<int?> month = const Value.absent(),
+                Value<String?> base = const Value.absent(),
+                Value<String?> sent = const Value.absent(),
+              }) => OutboxCompanion.insert(
+                seq: seq,
+                recordId: recordId,
+                type: type,
+                op: op,
+                year: year,
+                month: month,
+                base: base,
+                sent: sent,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OutboxTable, OutboxRow>(table),
+                  BaseReferences<_$LocalDatabase, $OutboxTable, OutboxRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OutboxTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $OutboxTable,
+      OutboxRow,
+      $$OutboxTableFilterComposer,
+      $$OutboxTableOrderingComposer,
+      $$OutboxTableAnnotationComposer,
+      $$OutboxTableCreateCompanionBuilder,
+      $$OutboxTableUpdateCompanionBuilder,
+      (OutboxRow, BaseReferences<_$LocalDatabase, $OutboxTable, OutboxRow>),
+      OutboxRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ConflictsTableCreateCompanionBuilder = ConflictsCompanion Function({
+  Value<int> id,
+  required String recordId,
+  required RecordType type,
+  required ConflictKind kind,
+  Value<int?> year,
+  Value<int?> month,
+  required String mine,
+  required String lost,
+  Value<String?> message,
+});
+typedef $$ConflictsTableUpdateCompanionBuilder = ConflictsCompanion Function({
+  Value<int> id,
+  Value<String> recordId,
+  Value<RecordType> type,
+  Value<ConflictKind> kind,
+  Value<int?> year,
+  Value<int?> month,
+  Value<String> mine,
+  Value<String> lost,
+  Value<String?> message,
+});
+
+class $$ConflictsTableFilterComposer
+    extends Composer<_$LocalDatabase, $ConflictsTable> {
+  $$ConflictsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<RecordType, RecordType, String> get type =>
+      $composableBuilder(
+        column: $table.type,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<ConflictKind, ConflictKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mine => $composableBuilder(
+    column: $table.mine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lost => $composableBuilder(
+    column: $table.lost,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ConflictsTableOrderingComposer
+    extends Composer<_$LocalDatabase, $ConflictsTable> {
+  $$ConflictsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mine => $composableBuilder(
+    column: $table.mine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lost => $composableBuilder(
+    column: $table.lost,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ConflictsTableAnnotationComposer
+    extends Composer<_$LocalDatabase, $ConflictsTable> {
+  $$ConflictsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get recordId =>
+      $composableBuilder(column: $table.recordId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<RecordType, String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ConflictKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get year =>
+      $composableBuilder(column: $table.year, builder: (column) => column);
+
+  GeneratedColumn<int> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get mine =>
+      $composableBuilder(column: $table.mine, builder: (column) => column);
+
+  GeneratedColumn<String> get lost =>
+      $composableBuilder(column: $table.lost, builder: (column) => column);
+
+  GeneratedColumn<String> get message =>
+      $composableBuilder(column: $table.message, builder: (column) => column);
+}
+
+class $$ConflictsTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $ConflictsTable,
+          ConflictRow,
+          $$ConflictsTableFilterComposer,
+          $$ConflictsTableOrderingComposer,
+          $$ConflictsTableAnnotationComposer,
+          $$ConflictsTableCreateCompanionBuilder,
+          $$ConflictsTableUpdateCompanionBuilder,
+          (
+            ConflictRow,
+            BaseReferences<_$LocalDatabase, $ConflictsTable, ConflictRow>,
+          ),
+          ConflictRow,
+          PrefetchHooks Function()
+        > {
+  $$ConflictsTableTableManager(_$LocalDatabase db, $ConflictsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ConflictsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ConflictsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ConflictsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> recordId = const Value.absent(),
+                Value<RecordType> type = const Value.absent(),
+                Value<ConflictKind> kind = const Value.absent(),
+                Value<int?> year = const Value.absent(),
+                Value<int?> month = const Value.absent(),
+                Value<String> mine = const Value.absent(),
+                Value<String> lost = const Value.absent(),
+                Value<String?> message = const Value.absent(),
+              }) => ConflictsCompanion(
+                id: id,
+                recordId: recordId,
+                type: type,
+                kind: kind,
+                year: year,
+                month: month,
+                mine: mine,
+                lost: lost,
+                message: message,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String recordId,
+                required RecordType type,
+                required ConflictKind kind,
+                Value<int?> year = const Value.absent(),
+                Value<int?> month = const Value.absent(),
+                required String mine,
+                required String lost,
+                Value<String?> message = const Value.absent(),
+              }) => ConflictsCompanion.insert(
+                id: id,
+                recordId: recordId,
+                type: type,
+                kind: kind,
+                year: year,
+                month: month,
+                mine: mine,
+                lost: lost,
+                message: message,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ConflictsTable, ConflictRow>(table),
+                  BaseReferences<_$LocalDatabase, $ConflictsTable, ConflictRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ConflictsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $ConflictsTable,
+      ConflictRow,
+      $$ConflictsTableFilterComposer,
+      $$ConflictsTableOrderingComposer,
+      $$ConflictsTableAnnotationComposer,
+      $$ConflictsTableCreateCompanionBuilder,
+      $$ConflictsTableUpdateCompanionBuilder,
+      (
+        ConflictRow,
+        BaseReferences<_$LocalDatabase, $ConflictsTable, ConflictRow>,
+      ),
+      ConflictRow,
+      PrefetchHooks Function()
+    >;
 
 class $LocalDatabaseManager {
   final _$LocalDatabase _db;
@@ -5400,4 +7358,10 @@ class $LocalDatabaseManager {
   $$StoredRatesTableTableManager get storedRates =>
       $$StoredRatesTableTableManager(_db, _db.storedRates);
   $$MetaTableTableManager get meta => $$MetaTableTableManager(_db, _db.meta);
+  $$RecordVersionsTableTableManager get recordVersions =>
+      $$RecordVersionsTableTableManager(_db, _db.recordVersions);
+  $$OutboxTableTableManager get outbox =>
+      $$OutboxTableTableManager(_db, _db.outbox);
+  $$ConflictsTableTableManager get conflicts =>
+      $$ConflictsTableTableManager(_db, _db.conflicts);
 }
