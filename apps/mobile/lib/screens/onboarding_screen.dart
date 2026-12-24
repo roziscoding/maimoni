@@ -104,8 +104,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _load();
   }
 
-  /// Signs out and deletes the copy already made on the device, unless there are edits in it, which
-  /// can only be another account's or from before a session that expired.
+  /// Signs out and deletes the copy already made on the device. One with edits left to send or
+  /// review stays: the next sign in sends them, or asks about them when it is another account's.
   void _signOut() {
     final account = AccountRepository.instance;
     final empty = account.pending == 0 && account.conflicts == 0;

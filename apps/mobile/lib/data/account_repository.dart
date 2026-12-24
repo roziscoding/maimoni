@@ -636,7 +636,14 @@ class AccountRepository extends ChangeNotifier implements Repository {
       await _drain();
       // It waited its turn, and the request goes out as whoever is signed in by now.
       if (owner == null || Session.instance.userId != owner) throw ApiException('A sessão terminou.', status: 401);
-      final result = await request();
+      final T result;
+      try {
+        result = await request();
+      } catch (_) {
+        // Sending the edits may have shown that the copy is old, such as a month deleted elsewhere.
+        if (_stale) _push();
+        rethrow;
+      }
       try {
         await _refresh();
       } catch (_) {

@@ -482,6 +482,40 @@ void main() {
     expect(account.pending, 1);
   });
 
+  test('an online action refused by a month deleted elsewhere still brings what the server has', () async {
+    server.offline = true;
+    await account.updateItem(2026, 10, 'i1', {'paid': true});
+    server
+      ..deleted = true
+      ..offline = false;
+
+    await expectLater(account.deleteMonth(2026, 10), throwsA(isA<ApiException>()));
+
+    while ((await account.months()).isNotEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+  });
+
+  test('an online action still waiting its turn does not run as whoever signs in next', () async {
+    server.snapshotGate = Completer();
+    final syncing = account.sync();
+    while (!server.requests.skip(1).contains('GET /sync/snapshot')) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    final deleting = expectLater(account.deleteMonth(2026, 10), throwsA(isA<ApiException>()));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+
+    Session.instance.clear();
+    account.detach();
+    server.userId = 'u2';
+    Session.instance.setToken('t2');
+    server.snapshotGate!.complete();
+    await syncing;
+    await deleting;
+
+    expect(server.requests, isNot(contains('DELETE $_path')));
+  });
+
   group('another session', () {
     Future<void> leaveUnsent() async {
       server.offline = true;
