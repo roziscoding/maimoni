@@ -5,9 +5,10 @@ useHead({ title: 'Baixar o maimoni' })
 const testFlight = 'https://testflight.apple.com/join/zPJH9skE'
 const android = '/download/android'
 const route = useRoute()
+const failed = computed(() => route.query.error === 'android')
 
 onMounted(() => {
-  if (route.query.error === 'android')
+  if (failed.value)
     return
   if (/Android/i.test(navigator.userAgent))
     window.location.replace(android)
@@ -25,12 +26,17 @@ onMounted(() => {
       Escaneie com o celular ou escolha seu aparelho. É grátis e dá pra usar sem conta.
     </p>
     <img src="/download.svg" width="185" height="185" alt="QR code para maimoni.roz.ninja/download">
-    <UButton block size="xl" color="neutral" icon="i-lucide-download" :to="android" external>
+    <template v-if="failed">
+      <p role="alert" class="text-error">
+        Não foi possível iniciar o download. Baixe o arquivo .apk na página de releases do GitHub.
+      </p>
+      <UButton block size="xl" color="neutral" icon="i-lucide-external-link" to="https://github.com/roziscoding/maimoni/releases" external>
+        Android · Ver releases no GitHub
+      </UButton>
+    </template>
+    <UButton v-else block size="xl" color="neutral" icon="i-lucide-download" :to="android" external>
       Android · Baixar APK
     </UButton>
-    <p v-if="route.query.error === 'android'" role="alert" class="text-error">
-      Não foi possível baixar o APK. Tente novamente.
-    </p>
     <UButton block size="xl" color="neutral" variant="outline" :to="testFlight" external>
       iPhone · Abrir TestFlight
     </UButton>
