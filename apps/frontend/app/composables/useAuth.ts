@@ -46,6 +46,22 @@ export function useAuth() {
     return null
   }
 
+  async function signUp(name: string, email: string, password: string) {
+    const { error } = await authClient.signUp.email({ name, email, password })
+    if (error) {
+      if (error.status === 429)
+        return 'Muitas tentativas. Espere um pouco e tente de novo.'
+      if (error.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')
+        return 'Já existe uma conta com esse e-mail.'
+      if (error.code === 'EMAIL_PASSWORD_SIGN_UP_DISABLED')
+        return 'O cadastro está fechado no momento.'
+      return 'Não foi possível criar a conta.'
+    }
+    if (!await load())
+      return 'Conta criada. Entre com seu e-mail e senha.'
+    return null
+  }
+
   /**
    * Sends the browser to the provider, which comes back to `callbackURL` signed in, or to `/login?error=<code>`.
    * Returns an error message in Portuguese when the redirect couldn't start.
@@ -87,5 +103,5 @@ export function useAuth() {
     await navigateTo('/login')
   }
 
-  return { session, user, load, signIn, signInWith, socialError, resetPassword, finishOnboarding, signOut }
+  return { session, user, load, signIn, signUp, signInWith, socialError, resetPassword, finishOnboarding, signOut }
 }

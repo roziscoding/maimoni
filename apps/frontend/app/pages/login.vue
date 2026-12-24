@@ -4,10 +4,12 @@ import { z } from 'zod'
 
 definePageMeta({ layout: false })
 
-useHead({ title: 'Entrar · maimoni' })
+const registering = ref(false)
+const action = computed(() => registering.value ? 'Criar conta' : 'Entrar')
+useHead({ title: () => `${action.value} · maimoni` })
 
 const route = useRoute()
-const { signIn, signInWith, socialError } = useAuth()
+const { signIn, signUp, signInWith, socialError } = useAuth()
 
 const loading = ref(false)
 // A failed Google or Apple sign in comes back here with `?error=<code>`.
@@ -38,22 +40,42 @@ async function social(provider: SocialProvider) {
     leavingFor.value = null
 }
 
-const fields: AuthFormField[] = [
-  { name: 'email', type: 'email', label: 'E-mail', autocomplete: 'email', autofocus: true, required: true },
-  { name: 'password', type: 'password', label: 'Senha', autocomplete: 'current-password', required: true },
-]
+const form = useTemplateRef('form')
+const email = ref('')
 
-const schema = z.object({
+function switchMode() {
+  email.value = form.value?.state.email ?? ''
+  failure.value = null
+  registering.value = !registering.value
+}
+
+const fields = computed<AuthFormField[]>(() => {
+  const inputs: AuthFormField[] = [
+    { name: 'email', type: 'email', label: 'E-mail', autocomplete: 'email', autofocus: !registering.value, required: true, defaultValue: email.value },
+    { name: 'password', type: 'password', label: 'Senha', autocomplete: registering.value ? 'new-password' : 'current-password', required: true },
+  ]
+  if (registering.value)
+    inputs.unshift({ name: 'name', type: 'text', label: 'Nome', autocomplete: 'name', autofocus: true, required: true })
+  return inputs
+})
+
+const login = z.object({
   email: z.email('Informe um e-mail válido'),
   password: z.string().min(1, 'Informe a senha'),
 })
-type Credentials = z.output<typeof schema>
+const signup = login.extend({
+  name: z.string({ error: 'Informe seu nome' }).trim().min(1, 'Informe seu nome'),
+  password: z.string({ error: 'Informe a senha' }).min(8, 'Use pelo menos 8 caracteres').max(128, 'Use no máximo 128 caracteres'),
+})
+type Credentials = z.output<typeof login> | z.output<typeof signup>
 
 async function submit(event: FormSubmitEvent<Credentials>) {
   loading.value = true
   failure.value = null
   try {
-    failure.value = await signIn(event.data.email, event.data.password)
+    failure.value = 'name' in event.data
+      ? await signUp(event.data.name, event.data.email, event.data.password)
+      : await signIn(event.data.email, event.data.password)
     if (!failure.value)
       await navigateTo(redirectTarget(route.query.redirect))
   }
@@ -70,13 +92,15 @@ async function submit(event: FormSubmitEvent<Credentials>) {
   <main class="flex min-h-dvh items-center justify-center p-4">
     <UPageCard class="w-full max-w-sm">
       <UAuthForm
-        :schema="schema"
+        :key="action"
+        ref="form"
+        :schema="registering ? signup : login"
         :fields="fields"
         title="maimoni"
-        description="Entre com seu e-mail e senha."
+        :description="registering ? 'Crie sua conta com e-mail e senha.' : 'Entre com seu e-mail e senha.'"
         :providers="providerButtons"
         separator="ou"
-        :submit="{ label: 'Entrar' }"
+        :submit="{ label: action }"
         :loading="loading"
         @submit="submit"
       >
@@ -119,10 +143,15 @@ async function submit(event: FormSubmitEvent<Credentials>) {
             Continuar com a Apple
           </button>
         </template>
-        <template #password-hint>
+        <template v-if="!registering" #password-hint>
           <ULink to="/forgot-password" class="font-medium text-primary" tabindex="-1">
             Esqueceu a senha?
           </ULink>
+        </template>
+        <template #footer>
+          <button type="button" class="cursor-pointer font-medium text-primary hover:underline" :disabled="loading || leavingFor !== null" @click="switchMode">
+            {{ registering ? 'Entrar' : 'Criar conta' }}
+          </button>
         </template>
         <template v-if="failure" #validation>
           <UAlert color="error" variant="subtle" icon="i-lucide-circle-alert" :title="failure" />
