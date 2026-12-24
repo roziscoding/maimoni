@@ -46,8 +46,17 @@ export type EntryKind = z.infer<typeof entryKindSchema>
 
 const id = z.uuid()
 const name = z.string().trim().min(1).max(120)
+/**
+ * Goes up by one on every update of a record. A PATCH or DELETE that sends the one it last read is
+ * refused with a 409 (`VersionConflict`) when the record changed since; without one it always applies.
+ */
+const version = z.number().int()
+/** What a DELETE takes in its query string. */
+export const expectedVersionSchema = z.object({ version: z.coerce.number().int().optional() })
+/** The largest amount the database's `numeric(14, 2)` holds. */
+const MAX_AMOUNT = 999_999_999_999.99
 /** Money amount rounded to cents. `null` means "not filled in yet". */
-const amount = z.number().finite().transform(value => Math.round(value * 100) / 100)
+const amount = z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT).transform(value => Math.round(value * 100) / 100)
 /** Optional arithmetic expression the amount was typed as (e.g. `11.99+2.99`). */
 const expression = z.string().trim().max(200).nullable()
 /**
@@ -135,6 +144,7 @@ export const templateItemSchema = z.object({
   /** Variable items change every month: their value is only an estimate (or empty) when a month is created. */
   variable: z.boolean(),
   position: z.number().int(),
+  version,
 })
 export type TemplateItem = z.infer<typeof templateItemSchema>
 
@@ -150,6 +160,8 @@ const templateItemFields = z.object({
 })
 
 export const createTemplateItemSchema = templateItemFields.extend({
+  /** Made by the client, so sending the same request again answers the item the first one created. */
+  id: id.optional(),
   kind: entryKindSchema.default('expense'),
   amount: amount.nullable().default(null),
   expression: expression.default(null),
@@ -157,7 +169,7 @@ export const createTemplateItemSchema = templateItemFields.extend({
 })
 export type CreateTemplateItem = z.input<typeof createTemplateItemSchema>
 
-export const updateTemplateItemSchema = templateItemFields.partial()
+export const updateTemplateItemSchema = templateItemFields.extend({ version }).partial()
 export type UpdateTemplateItem = z.input<typeof updateTemplateItemSchema>
 
 export const reorderSchema = z.object({
@@ -189,6 +201,7 @@ export const monthItemSchema = z.object({
   /** True while a variable value copied from the template hasn't been confirmed for this month. */
   needsReview: z.boolean(),
   position: z.number().int(),
+  version,
 })
 export type MonthItem = z.infer<typeof monthItemSchema>
 
@@ -202,6 +215,8 @@ const monthItemFields = z.object({
 })
 
 export const createMonthItemSchema = monthItemFields.extend({
+  /** Made by the client, so sending the same request again answers the item the first one created. */
+  id: id.optional(),
   kind: entryKindSchema.default('expense'),
   amount: amount.nullable().default(null),
   expression: expression.default(null),
@@ -211,6 +226,7 @@ export type CreateMonthItem = z.input<typeof createMonthItemSchema>
 
 export const updateMonthItemSchema = monthItemFields.partial().extend({
   needsReview: z.boolean().optional(),
+  version: version.optional(),
 })
 export type UpdateMonthItem = z.input<typeof updateMonthItemSchema>
 
@@ -232,6 +248,8 @@ export const monthSchema = z.object({
   activeDay: z.number().int().nullable(),
   note: z.string().nullable(),
   createdAt: z.string(),
+  /** Doesn't change with the month's items and spends, which have their own. */
+  version,
 })
 export type Month = z.infer<typeof monthSchema>
 
@@ -250,6 +268,7 @@ export const updateMonthSchema = z.object({
   lockedRates: ratesSchema.optional(),
   activeDay: z.number().int().min(1).max(32).nullable().optional(),
   note: z.string().trim().max(2000).nullable().optional(),
+  version: version.optional(),
 })
 export type UpdateMonth = z.input<typeof updateMonthSchema>
 
@@ -270,6 +289,7 @@ export const dailySpendSchema = z.object({
   expression,
   note: z.string().nullable(),
   createdAt: z.string(),
+  version,
 })
 export type DailySpend = z.infer<typeof dailySpendSchema>
 
@@ -282,6 +302,8 @@ const dailySpendFields = z.object({
 })
 
 export const createDailySpendSchema = dailySpendFields.extend({
+  /** Made by the client, so sending the same request again answers the spend the first one created. */
+  id: id.optional(),
   /** Left out, the spend goes in the month's main currency. */
   currency: currencySchema.optional(),
   expression: expression.default(null),
@@ -289,7 +311,7 @@ export const createDailySpendSchema = dailySpendFields.extend({
 })
 export type CreateDailySpend = z.input<typeof createDailySpendSchema>
 
-export const updateDailySpendSchema = dailySpendFields.partial()
+export const updateDailySpendSchema = dailySpendFields.extend({ version }).partial()
 export type UpdateDailySpend = z.input<typeof updateDailySpendSchema>
 
 /* -------------------------------------------------------------------------- */

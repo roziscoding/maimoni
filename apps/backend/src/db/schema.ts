@@ -14,6 +14,8 @@ const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow().$onUpdate(() => sql`now()`),
 }
+/** Raised by the table's `<table>_bump_version` trigger on every update, whoever makes it; code never writes it. */
+const version = () => integer('version').notNull().default(1)
 const owner = () => uuid('user_id').notNull().references(() => user.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 
 /*
@@ -49,6 +51,7 @@ export const templateItems = pgTable('template_items', {
   expression: text('expression'),
   variable: boolean('variable').notNull().default(false),
   position: integer('position').notNull().default(0),
+  version: version(),
   ...timestamps,
 }, table => [index('template_items_user_id').on(table.userId)])
 
@@ -64,6 +67,7 @@ export const months = pgTable('months', {
   lockedRates: jsonb('locked_rates').$type<Rates>().notNull().default({}),
   activeDay: smallint('active_day'),
   note: text('note'),
+  version: version(),
   ...timestamps,
 }, table => [
   unique('months_user_id_year_month').on(table.userId, table.year, table.month),
@@ -82,6 +86,7 @@ export const dailySpends = pgTable('daily_spends', {
   amount: money('amount').notNull(),
   expression: text('expression'),
   note: text('note'),
+  version: version(),
   ...timestamps,
 }, table => [
   foreignKey({ name: 'daily_spends_month', columns: [table.monthId, table.userId], foreignColumns: [months.id, months.userId] }).onDelete('cascade'),
@@ -102,6 +107,7 @@ export const monthItems = pgTable('month_items', {
   paid: boolean('paid').notNull().default(false),
   needsReview: boolean('needs_review').notNull().default(false),
   position: integer('position').notNull().default(0),
+  version: version(),
   ...timestamps,
 }, table => [
   foreignKey({ name: 'month_items_month', columns: [table.monthId, table.userId], foreignColumns: [months.id, months.userId] }).onDelete('cascade'),

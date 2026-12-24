@@ -10,6 +10,7 @@ const spend = (id: string, day: number, createdAt: string): DailySpend => ({
   amount: 10,
   expression: null,
   note: null,
+  version: 1,
   createdAt,
 })
 
