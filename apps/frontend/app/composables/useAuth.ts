@@ -57,8 +57,6 @@ export function useAuth() {
         return 'O cadastro está fechado no momento.'
       return 'Não foi possível criar a conta.'
     }
-    if (!await load())
-      return 'Conta criada. Entre com seu e-mail e senha.'
     return null
   }
 

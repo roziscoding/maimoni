@@ -9,7 +9,8 @@ const action = computed(() => registering.value ? 'Criar conta' : 'Entrar')
 useHead({ title: () => `${action.value} · maimoni` })
 
 const route = useRoute()
-const { signIn, signUp, signInWith, socialError } = useAuth()
+const { signIn, signUp, signInWith, socialError, load } = useAuth()
+const toast = useToast()
 
 const loading = ref(false)
 // A failed Google or Apple sign in comes back here with `?error=<code>`.
@@ -73,9 +74,19 @@ async function submit(event: FormSubmitEvent<Credentials>) {
   loading.value = true
   failure.value = null
   try {
-    failure.value = 'name' in event.data
-      ? await signUp(event.data.name, event.data.email, event.data.password)
-      : await signIn(event.data.email, event.data.password)
+    if ('name' in event.data) {
+      failure.value = await signUp(event.data.name, event.data.email, event.data.password)
+      if (failure.value)
+        return
+      if (!await load().catch(() => null)) {
+        switchMode()
+        toast.add({ title: 'Conta criada', description: 'Entre com seu e-mail e senha.', color: 'success' })
+        return
+      }
+    }
+    else {
+      failure.value = await signIn(event.data.email, event.data.password)
+    }
     if (!failure.value)
       await navigateTo(redirectTarget(route.query.redirect))
   }
