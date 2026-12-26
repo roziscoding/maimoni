@@ -99,7 +99,7 @@ class DayHero extends StatelessWidget {
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         width: constraints.maxWidth * width,
-                        padding: EdgeInsets.only(right: index < segments.length - 1 ? 2 : 0),
+                        padding: EdgeInsets.only(right: index < segments.length - 1 && constraints.maxWidth * width >= 4 ? 2 : 0),
                         child: DecoratedBox(
                           decoration: ShapeDecoration(color: over ? palette.error : palette.accent, shape: const StadiumBorder()),
                         ),

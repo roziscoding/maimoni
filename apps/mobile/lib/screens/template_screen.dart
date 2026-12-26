@@ -24,7 +24,7 @@ class TemplateScreen extends StatefulWidget {
   State<TemplateScreen> createState() => _TemplateScreenState();
 }
 
-class _TemplateScreenState extends State<TemplateScreen> {
+class _TemplateScreenState extends State<TemplateScreen> with RouteAware {
   Repository get _api => repository;
   TemplateDetail? _data;
 
@@ -42,7 +42,21 @@ class _TemplateScreenState extends State<TemplateScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) routeObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    // Settings can change the base currency without switching tabs.
+    if (shellTab.value == AppTab.template && _rates?.base != CurrenciesStore.instance.main) _load();
+  }
+
+  @override
   void dispose() {
+    routeObserver.unsubscribe(this);
     shellTab.removeListener(_onTab);
     AccountRepository.instance.changes.removeListener(_load);
     super.dispose();

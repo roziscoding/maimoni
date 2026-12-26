@@ -143,6 +143,9 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.byType(MonthsScreen), findsNothing);
 
+    // The update snackbar's "Ver" action can still be tapped over Settings.
+    openSettings(navigatorKey.currentState!);
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(MonthsScreen), findsOneWidget);

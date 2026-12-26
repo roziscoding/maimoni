@@ -8,6 +8,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:maimoni/api/client.dart';
+import 'package:maimoni/api/models.dart';
+import 'package:maimoni/format.dart';
 import 'package:maimoni/routes.dart';
 import 'package:maimoni/screens/template_screen.dart';
 import 'package:maimoni/state/currencies_store.dart';
@@ -28,6 +30,49 @@ void main() {
     Session.instance.clear();
     CurrenciesStore.instance.reset();
     shellTab.value = AppTab.template;
+  });
+
+  testWidgets('returning from Settings refreshes quotes in the new main currency', (tester) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final currencies = CurrenciesStore.instance;
+    void setMain(Currency main) {
+      currencies.replace([
+        for (final currency in [Currency.eur, Currency.brl])
+          UserCurrency(currency: currency, main: currency == main, enabled: true, inUse: true),
+      ]);
+    }
+
+    setMain(Currency.eur);
+    Session.instance.setToken('t');
+    Api.instance.httpClient = MockClient((request) async {
+      if (request.url.path == '/api/template') return json({'items': [_item('Aluguel')]});
+      if (request.url.path == '/api/rates/live') {
+        return json({
+          'base': currencies.main!.code,
+          'rates': currencies.main == Currency.brl ? {'EUR': 0.2} : {'BRL': 5},
+          'source': 'frankfurter',
+          'fetchedAt': '2026-10-01T00:00:00.000Z',
+          'stale': false,
+        });
+      }
+      return json({'error': 'Not found'}, status: 404);
+    });
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      navigatorObservers: [routeObserver],
+      home: const TemplateScreen(),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ajustes'));
+    await tester.pumpAndSettle();
+    setMain(Currency.brl);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Com a cotação de agora (${formatRate(0.2, Currency.eur)})'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a reload that started before a save does not put the old item back', (tester) async {

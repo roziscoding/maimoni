@@ -88,7 +88,8 @@ class _MonthScreenState extends State<MonthScreen> with SingleTickerProviderStat
       icon: LucideIcons.trash2,
       danger: true,
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
+    final route = ModalRoute.of(context)!;
     try {
       await _controller.removeMonth();
     } catch (err) {
@@ -96,7 +97,13 @@ class _MonthScreenState extends State<MonthScreen> with SingleTickerProviderStat
       return;
     }
     toast('$_title excluído', icon: LucideIcons.trash2);
-    if (mounted) Navigator.of(context).pop();
+    if (!route.isActive) return;
+    if (route.isCurrent) {
+      route.navigator!.pop();
+    } else {
+      // Settings may have opened from the update notice during deletion.
+      route.navigator!.removeRoute(route);
+    }
   }
 
   void _addItem() {
