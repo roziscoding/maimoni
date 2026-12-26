@@ -71,7 +71,7 @@ class Palette extends ThemeExtension<Palette> {
     borderAccented: Neutral.n700,
     success: Color(0xFF4ADE80),
     error: Color(0xFFF87171),
-    warning: Color(0xFFFACC15),
+    warning: yellow,
   );
 
   final Color bg;
@@ -89,6 +89,9 @@ class Palette extends ThemeExtension<Palette> {
   final Color success;
   final Color error;
   final Color warning;
+
+  static const yellow = Color(0xFFFACC15);
+  Color get accent => bg == Neutral.n950 ? yellow : const Color(0xFF785600);
 
   @override
   Palette copyWith() => this;
@@ -157,23 +160,6 @@ ThemeData buildTheme(Brightness brightness) {
       centerTitle: false,
       titleTextStyle: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: palette.highlighted),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: palette.bg,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      height: 68,
-      indicatorColor: palette.bgAccented,
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(size: 22, color: states.contains(WidgetState.selected) ? palette.highlighted : palette.muted),
-      ),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => GoogleFonts.inter(
-          fontSize: 12,
-          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
-          color: states.contains(WidgetState.selected) ? palette.highlighted : palette.muted,
-        ),
-      ),
-    ),
     tabBarTheme: TabBarThemeData(
       labelColor: palette.highlighted,
       unselectedLabelColor: palette.muted,
@@ -233,11 +219,11 @@ ThemeData buildTheme(Brightness brightness) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: palette.bg,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      showDragHandle: true,
-      dragHandleColor: palette.borderAccented,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: palette.bg,

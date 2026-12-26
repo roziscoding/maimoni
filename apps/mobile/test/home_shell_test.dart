@@ -90,7 +90,7 @@ void main() {
 
   testWidgets('Ajustes shows the account and signs out', (tester) async {
     final requests = await open(tester);
-    await tester.tap(find.text('Ajustes'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -128,6 +128,28 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(find.text('Desfazer'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Ajustes opens above Meses and returns to the same tab', (tester) async {
+    await open(tester);
+    expect(find.text('Ajustes'), findsNothing);
+    await tester.tap(find.text('Meses'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Novo mês'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Ajustes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.byType(MonthsScreen), findsNothing);
+
+    // The update snackbar's "Ver" action can still be tapped over Settings.
+    openSettings(navigatorKey.currentState!);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(MonthsScreen), findsOneWidget);
+    expect(shellTab.value, AppTab.months);
     await tester.pumpWidget(const SizedBox());
   });
 }

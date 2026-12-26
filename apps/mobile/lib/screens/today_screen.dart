@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/month_create.dart';
 import '../widgets/spends.dart';
+import '../widgets/tab_scaffold.dart';
 import 'history_screen.dart';
 
 /// The open day: what is left to spend, the day's spends, and the way to close it.
@@ -148,35 +149,28 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver, 
           });
         }
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(activeDay == null ? 'Hoje' : dayLabel(_now.year, _now.month, activeDay)),
-            actions: [
-              IconButton(
-                tooltip: 'Histórico',
-                icon: const Icon(LucideIcons.calendarDays, size: 22),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => HistoryScreen(year: _now.year, month: _now.month)),
-                ),
-              ),
-              const SizedBox(width: 4),
-            ],
+        return TabScaffold(
+          tab: AppTab.today,
+          subtitle: activeDay == null ? null : dayLabel(_now.year, _now.month, activeDay),
+          extra: IconButton(
+            tooltip: 'Histórico',
+            icon: const Icon(LucideIcons.calendarDays, size: 20),
+            color: context.palette.highlighted,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => HistoryScreen(year: _now.year, month: _now.month)),
+            ),
           ),
-          floatingActionButton: canSpend
-              ? AppFab(
-                  label: 'Lançar gasto',
-                  icon: LucideIcons.plus,
-                  onPressed: () => _openSpendSheet(activeDay),
-                )
-              : null,
+          actionLabel: 'Lançar gasto',
+          onAdd: canSpend ? () => _openSpendSheet(activeDay) : null,
           body: RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView(
-              // A short list still takes the pull that reloads it.
-              physics: const AlwaysScrollableScrollPhysics(),
-              // Room under the last row for the floating button.
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
-              children: _content(context, data, _today.summary),
+            child: Builder(
+              builder: (context) => ListView(
+                // A short list still takes the pull that reloads it.
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.paddingOf(context).bottom + 16),
+                children: _content(context, data, _today.summary),
+              ),
             ),
           ),
         );
@@ -281,7 +275,12 @@ class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver, 
       ),
       if (canClose && !lagging) ...[
         const SizedBox(height: 12),
-        ActionButton(label: 'Fechar o dia', icon: LucideIcons.calendarCheck, style: ActionStyle.outline, onPressed: close),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+          onPressed: close,
+          icon: const Icon(LucideIcons.check, size: 18),
+          label: const Text('Fechar o dia'),
+        ),
       ],
       const SizedBox(height: 32),
       const SectionHeader('De onde vem o valor do dia'),

@@ -76,7 +76,7 @@ void main() {
     await tester.runAsync(() => LocalMode.instance.start(data: fixture));
     await tester.pumpWidget(const MaimoniApp());
     await settle(tester);
-    await tester.tap(find.text('Ajustes'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await settle(tester);
 
     await tester.tap(find.text('Entrar numa conta'));

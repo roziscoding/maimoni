@@ -75,7 +75,7 @@ Future<void> _offerUpdate() async {
     actionLabel: 'Ver',
     onAction: () {
       final navigator = navigatorKey.currentState;
-      if (navigator != null && _Gate.current == _Gate.app) openTabWith(navigator, AppTab.settings);
+      if (navigator != null && _Gate.current == _Gate.app) openSettings(navigator);
     },
   );
 }
