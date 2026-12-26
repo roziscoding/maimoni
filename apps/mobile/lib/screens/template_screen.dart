@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/items.dart';
 import '../widgets/month_overview.dart';
+import '../widgets/tab_scaffold.dart';
 
 /// The items every new month starts with, plus a preview of the month they make.
 class TemplateScreen extends StatefulWidget {
@@ -242,23 +243,17 @@ class _TemplateScreenState extends State<TemplateScreen> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: CurrenciesStore.instance,
-      builder: (context, _) => Scaffold(
-        appBar: AppBar(
-          title: const Text('Template'),
-          actions: [
-            IconButton(tooltip: 'Como funciona', icon: const Icon(LucideIcons.circleQuestionMark, size: 22), onPressed: _explain),
-            const SizedBox(width: 4),
-          ],
-        ),
-        floatingActionButton: _data != null && !CurrenciesStore.instance.none
-            ? AppFab(label: 'Novo item', icon: LucideIcons.plus, onPressed: _addItem)
-            : null,
+      builder: (context, _) => TabScaffold(
+        tab: AppTab.template,
+        extra: IconButton(tooltip: 'Como funciona', icon: const Icon(LucideIcons.circleQuestionMark, size: 22), onPressed: _explain),
+        actionLabel: 'Novo item',
+        onAdd: _data != null && !CurrenciesStore.instance.none ? _addItem : null,
         body: RefreshIndicator(
           onRefresh: () async {
             await refreshFromServer();
             await Future.wait([_load(), CurrenciesStore.instance.refresh()]);
           },
-          child: _body(context),
+          child: Builder(builder: _body),
         ),
       ),
     );
@@ -288,8 +283,7 @@ class _TemplateScreenState extends State<TemplateScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      // Room under the last row for the floating button.
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.paddingOf(context).bottom + 16),
       children: [
         if (currencies.none) ...[const NoCurrenciesCallout(), const SizedBox(height: 24)],
         for (final currency in sections) ...[

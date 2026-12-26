@@ -62,7 +62,7 @@ class DayHero extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Text(
             formatMoney(remaining, main),
-            style: money(fontSize: 60, fontWeight: FontWeight.w600, height: 1, color: over ? palette.error : palette.highlighted),
+            style: money(fontSize: 48, fontWeight: FontWeight.w600, height: 1, color: over ? palette.error : palette.highlighted),
           ),
         ),
         const SizedBox(height: 6),
@@ -89,17 +89,20 @@ class DayHero extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: Container(
-              height: 12,
+              height: 10,
               color: palette.bgAccented,
               child: LayoutBuilder(
                 builder: (context, constraints) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final (index, width) in segments.indexed)
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
-                        width: (constraints.maxWidth * width - (index < segments.length - 1 ? 1 : 0)).clamp(0, constraints.maxWidth),
-                        margin: EdgeInsets.only(right: index < segments.length - 1 ? 1 : 0),
-                        color: over ? palette.error : palette.bgInverted,
+                        width: constraints.maxWidth * width,
+                        padding: EdgeInsets.only(right: index < segments.length - 1 ? 2 : 0),
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(color: over ? palette.error : palette.accent, shape: const StadiumBorder()),
+                        ),
                       ),
                   ],
                 ),

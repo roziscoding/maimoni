@@ -11,6 +11,7 @@ import '../state/months_store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/month_create.dart';
+import '../widgets/tab_scaffold.dart';
 
 /// Every month, by year, each with what it leaves after the bills. A tap opens the month.
 class MonthsScreen extends StatelessWidget {
@@ -19,9 +20,10 @@ class MonthsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = MonthsStore.instance;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Meses')),
-      floatingActionButton: AppFab(label: 'Novo mês', icon: LucideIcons.plus, onPressed: () => showNewMonthSheet(context)),
+    return TabScaffold(
+      tab: AppTab.months,
+      actionLabel: 'Novo mês',
+      onAdd: () => showNewMonthSheet(context),
       body: RefreshIndicator(
         onRefresh: () async {
           await refreshFromServer();
@@ -32,8 +34,7 @@ class MonthsScreen extends StatelessWidget {
           builder: (context, _) => ListView(
             // A short list still takes the pull that reloads it.
             physics: const AlwaysScrollableScrollPhysics(),
-            // Room under the last row for the floating button.
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.paddingOf(context).bottom + 16),
             children: _content(context, store),
           ),
         ),

@@ -13,6 +13,8 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     registerBackupChannel(engineBridge.pluginRegistry)
+    engineBridge.pluginRegistry.registrar(forPlugin: "MaimoniGlass")?
+      .register(GlassFactory(), withId: "maimoni/glass")
   }
 
   /// `maimoni/backup`: keeps the local mode's database folder out of iCloud backups while its backup

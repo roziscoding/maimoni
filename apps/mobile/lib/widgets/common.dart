@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../routes.dart';
 import '../theme.dart';
+import 'glass.dart';
 
 /// An icon, a title, a description and optional actions, centered: what a screen shows in place of
 /// content it doesn't have.
@@ -147,7 +147,7 @@ class NoCurrenciesCallout extends StatelessWidget {
       icon: LucideIcons.coins,
       title: 'Nenhuma moeda ativa',
       description: 'Itens e gastos são registrados em uma moeda. Adicione uma moeda nos ajustes para começar.',
-      action: OutlinedButton(onPressed: () => openTab(context, AppTab.settings), child: const Text('Abrir ajustes')),
+      action: OutlinedButton(onPressed: () => openSettings(Navigator.of(context)), child: const Text('Abrir ajustes')),
     );
   }
 }
@@ -165,7 +165,7 @@ class Panel extends StatelessWidget {
     return Material(
       color: color ?? context.palette.bgElevated,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: Padding(padding: padding, child: child),
     );
   }
@@ -351,22 +351,33 @@ Future<T?> showSheet<T>(
     useSafeArea: true,
     builder: (context) {
       final palette = context.palette;
-      return Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: palette.highlighted)),
-              if (description != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(description, style: TextStyle(fontSize: 15, height: 1.4, color: palette.muted)),
+      return Glass(
+        sheet: true,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 16),
+                    width: 36,
+                    height: 4,
+                    decoration: ShapeDecoration(color: palette.borderAccented, shape: const StadiumBorder()),
+                  ),
                 ),
-              const SizedBox(height: 20),
-              body(context),
-            ],
+                Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: palette.highlighted)),
+                if (description != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(description, style: TextStyle(fontSize: 15, height: 1.4, color: palette.muted)),
+                  ),
+                const SizedBox(height: 20),
+                body(context),
+              ],
+            ),
           ),
         ),
       );
