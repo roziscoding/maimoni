@@ -24,7 +24,7 @@ inputs:
 
 outputs:
   export-options-plist:
-    description: Export options for `flutter build ipa`.
+    description: Export options for `xcodebuild -exportArchive`.
     value: ${{ steps.signing.outputs.export-options-plist }}
 
 runs:
@@ -46,5 +46,6 @@ runs:
           --type "$PROFILE_TYPE" --strict-match-identifier --create
         keychain add-certificates
         plist="$RUNNER_TEMP/export_options.plist"
-        xcode-project use-profiles --project apps/mobile/ios/Runner.xcodeproj --export-options-plist "$plist"
+        xcode-project use-profiles --project apps/ios/Maimoni.xcodeproj --export-options-plist "$plist"
+        plutil -replace manageAppVersionAndBuildNumber -bool NO "$plist"
         echo "export-options-plist=$plist" >>"$GITHUB_OUTPUT"

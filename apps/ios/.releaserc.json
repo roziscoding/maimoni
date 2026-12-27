@@ -1,0 +1,16 @@
+{
+  "branches": ["ios-stable", { "name": "ios-beta", "prerelease": "beta" }],
+  "tagFormat": "ios-v${version}",
+  "plugins": [
+    ["../mobile/release/semantic-release.ts", { "platform": "ios" }],
+    [
+      "@semantic-release/github",
+      {
+        "releaseNameTemplate": "ios-v<%= nextRelease.version %>",
+        "successComment": false,
+        "failComment": false,
+        "releasedLabels": false
+      }
+    ]
+  ]
+}

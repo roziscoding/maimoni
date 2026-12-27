@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>UIAppFonts</key>
+    <array>
+        <string>GoogleSans.ttf</string>
+    </array>
+    <key>GIDClientID</key>
+    <string>363526868858-7gqn6bphuvp9ub89mq1vuhjodibs7l3g.apps.googleusercontent.com</string>
+    <key>GIDServerClientID</key>
+    <string>363526868858-6p105hdrhal86tag6thgd3ii8kgo6scj.apps.googleusercontent.com</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>com.googleusercontent.apps.363526868858-7gqn6bphuvp9ub89mq1vuhjodibs7l3g</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>

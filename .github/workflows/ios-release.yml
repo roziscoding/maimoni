@@ -1,0 +1,191 @@
+name: iOS release
+
+# Run on main. Promote native iOS independently from the Flutter APK.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'beta: main -> ios-beta. stable: ios-beta -> ios-stable.'
+        type: choice
+        options: [beta, stable]
+        default: beta
+
+concurrency:
+  group: ios-release
+
+permissions:
+  contents: read
+
+env:
+  # Each job installs only the tools it needs (mise-action's install_args); without this, `mise run`
+  # would install the rest of mise.toml before every task.
+  MISE_TASK_RUN_AUTO_INSTALL: 'false'
+  CHANNEL: ios-${{ inputs.channel }}
+
+jobs:
+  promote:
+    name: Promote
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      # The commit the channel's branch now points at; the builds check out exactly this.
+      sha: ${{ steps.promote.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fast-forward the ${{ inputs.channel }} branch
+        id: promote
+        run: |
+          if [[ $CHANNEL == ios-beta ]]; then
+            source=$GITHUB_SHA
+          else
+            source=$(git rev-parse --verify --quiet origin/ios-beta) || { echo "::error::There is no iOS beta branch to promote yet"; exit 1; }
+            if ! git tag --points-at "$source" --list 'ios-v*-beta.*' | grep -q .; then
+              echo "::error::Publish the iOS beta before promoting it to stable"
+              exit 1
+            fi
+          fi
+          if git rev-parse --verify --quiet "origin/$CHANNEL" >/dev/null &&
+            ! git merge-base --is-ancestor "origin/$CHANNEL" "$source"; then
+            echo "::error::$CHANNEL has commits that aren't in its source; it only moves by fast-forward"
+            exit 1
+          fi
+          git push origin "$source:refs/heads/$CHANNEL"
+          # semantic-release needs its release branch (ios-stable) to exist even for the first beta.
+          # Starting it at the root commit keeps every later promotion a fast-forward.
+          if ! git rev-parse --verify --quiet origin/ios-stable >/dev/null; then
+            git push origin "$(git rev-list --max-parents=0 "$source" | tail -n 1):refs/heads/ios-stable"
+          fi
+          echo "sha=$source" >>"$GITHUB_OUTPUT"
+
+  plan:
+    name: Version
+    needs: promote
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.semantic-release.outputs.version }}
+      ios_version: ${{ steps.semantic-release.outputs.ios_version }}
+      code: ${{ steps.semantic-release.outputs.code }}
+    steps:
+      # The promoted commit, not the branch: a push to the branch during the run must not change
+      # the code that picks the version. semantic-release then finds the branch ahead of this
+      # checkout and releases nothing.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.promote.outputs.sha }}
+          fetch-depth: 0
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install_args: node bun
+      - name: Determine the version (dry run)
+        id: semantic-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # semantic-release releases from the branch in GITHUB_REF, which is main for this run.
+          export GITHUB_REF="refs/heads/$CHANNEL"
+          mise run ios:semantic-release -- --dry-run
+
+  ios:
+    name: iOS
+    needs: [promote, plan]
+    if: needs.plan.outputs.version != ''
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.promote.outputs.sha }}
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install: false
+      - name: Test the native app
+        run: swift test --package-path apps/ios
+      - id: secrets
+        uses: 1password/load-secrets-action@eb2efd0703da22a93c467f2d1ffbb6826c11e19c # v4.1.1
+        with:
+          export-env: false
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          APP_STORE_CONNECT_ISSUER_ID: op://maimoni/mobile-signing/apple/issuer-id
+          APP_STORE_CONNECT_KEY_ID: op://maimoni/mobile-signing/apple/key-id
+          APP_STORE_CONNECT_PRIVATE_KEY: op://maimoni/mobile-signing/apple/api-key
+          IOS_CERTIFICATE_PRIVATE_KEY: op://maimoni/mobile-signing/apple/certificate-key
+      - id: signing
+        uses: ./.github/actions/ios-signing
+        with:
+          issuer-id: ${{ steps.secrets.outputs.APP_STORE_CONNECT_ISSUER_ID }}
+          key-id: ${{ steps.secrets.outputs.APP_STORE_CONNECT_KEY_ID }}
+          private-key: ${{ steps.secrets.outputs.APP_STORE_CONNECT_PRIVATE_KEY }}
+          certificate-key: ${{ steps.secrets.outputs.IOS_CERTIFICATE_PRIVATE_KEY }}
+      - name: Build the IPA
+        env:
+          VERSION: ${{ needs.plan.outputs.ios_version }}
+          CODE: ${{ needs.plan.outputs.code }}
+          EXPORT_OPTIONS_PLIST: ${{ steps.signing.outputs.export-options-plist }}
+        run: mise run ios:archive
+      # Kept only for the TestFlight job; it isn't attached to the GitHub release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios
+          path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: [promote, plan, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The same commit the IPA was built from, so the tag can't land on anything else.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.promote.outputs.sha }}
+          fetch-depth: 0
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install_args: node bun
+      - name: Tag and publish the GitHub release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          # Same as in the Version job: the release branch is the promoted one, not main.
+          export GITHUB_REF="refs/heads/$CHANNEL"
+          mise run ios:semantic-release
+          git ls-remote --exit-code --tags origin "refs/tags/ios-v$EXPECTED_VERSION"
+
+  testflight:
+    name: TestFlight
+    needs: publish
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios
+          path: ipa
+      - id: secrets
+        uses: 1password/load-secrets-action@eb2efd0703da22a93c467f2d1ffbb6826c11e19c # v4.1.1
+        with:
+          export-env: false
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          APP_STORE_CONNECT_ISSUER_ID: op://maimoni/mobile-signing/apple/issuer-id
+          APP_STORE_CONNECT_KEY_ID: op://maimoni/mobile-signing/apple/key-id
+          APP_STORE_CONNECT_PRIVATE_KEY: op://maimoni/mobile-signing/apple/api-key
+      # Internal testers get it once App Store Connect finishes processing; no review involved.
+      # If this fails, re-run just this job: the release is already tagged.
+      - name: Upload to TestFlight
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ steps.secrets.outputs.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ steps.secrets.outputs.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ steps.secrets.outputs.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          pipx install codemagic-cli-tools==0.70.2
+          app-store-connect publish --path "$(ls ipa/*.ipa)"

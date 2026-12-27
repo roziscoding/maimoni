@@ -88,7 +88,7 @@ runs without a window (`emulator -avd maimoni -no-window`), which is enough for 
 
 ## Releases
 
-Code moves `main -> beta -> stable`, only by fast-forward, so stable only ever gets code that was
+Android code moves `main -> beta -> stable`, only by fast-forward, so stable only ever gets code that was
 released as a beta first. The ***Actions -> Mobile release*** workflow, run on `main`, does one
 step:
 
@@ -100,14 +100,16 @@ It then publishes from that branch:
 1. semantic-release picks the version from the conventional commits that touch the app
    (`release/semantic-release.ts` filters them by path): `X.Y.Z-beta.N` on beta, `X.Y.Z` on stable.
    A `fix` makes a patch version and a `feat` a minor one, the same as for any release.
-2. The APK and the iOS build are made with that version. The iOS build goes to TestFlight.
-3. Once both succeed, the `mobile-vX.Y.Z` tag and GitHub release are published with the APK. Betas
-   are GitHub prereleases.
+2. Flutter builds the APK and publishes it on the `mobile-vX.Y.Z` GitHub release. Betas are prereleases.
 
-`appVersion` in `packages/shared/src/app-version.ts` maps the version to each platform: Android's
-versionName is the version itself, iOS's is `X.Y.Z` (it takes no prerelease), and both share the
-build number `MAJOR·1000000 + MINOR·10000 + PATCH·100 + (N for beta.N, 99 for stable)`, so a beta
-always sorts below the stable release that follows it.
+Run **Actions → iOS release** on `main` for the native SwiftUI app. Select `beta` to promote
+`main` to `ios-beta`, then `stable` to promote the tagged beta to `ios-stable`. The workflow
+tests the Swift package, archives the Xcode project, publishes an independent `ios-v` GitHub
+release and uploads the signed IPA to TestFlight. If the upload fails, rerun the TestFlight job.
+
+Each workflow uses `appVersion` in `packages/shared/src/app-version.ts` with its own SemVer.
+Android keeps the full version name. iOS uses `X.Y.Z` as the marketing version. Build numbers
+use `MAJOR·1000000 + MINOR·10000 + PATCH·100 + (N for beta.N, 99 for stable)`.
 
 ## Updates
 

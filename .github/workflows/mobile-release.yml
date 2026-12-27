@@ -5,12 +5,8 @@ name: Mobile release
 # Promotion: beta moves to main's commit, or stable moves to beta's. Both only fast-forward, so
 # stable never gets code that wasn't released as a beta first.
 #
-# Publishing, from the promoted commit: semantic-release picks the version from the commits that
-# touch the mobile app (X.Y.Z-beta.N on beta, X.Y.Z on stable); the Android APK and the iOS build
-# are made with it. Only when both succeed is the mobile-vX.Y.Z tag and GitHub release (with the
-# APK, a prerelease on beta) published, and only then does the iOS build go to TestFlight. A failed
-# run never reaches testers, so it can run again with the same build number. The analyzer and tests
-# run earlier, on pull requests and main (Mobile check).
+# The Flutter APK is attached to the mobile-v release after a successful build.
+# Native iOS releases have their own channels, tags and TestFlight workflow.
 
 on:
   workflow_dispatch:
@@ -76,7 +72,6 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.semantic-release.outputs.version }}
-      ios_version: ${{ steps.semantic-release.outputs.ios_version }}
       code: ${{ steps.semantic-release.outputs.code }}
     steps:
       # The promoted commit, not the branch: a push to the branch during the run must not change
@@ -148,61 +143,14 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  ios:
-    name: iOS
-    needs: [promote, plan]
-    if: needs.plan.outputs.version != ''
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.promote.outputs.sha }}
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
-        with:
-          install_args: flutter
-      - id: secrets
-        uses: 1password/load-secrets-action@eb2efd0703da22a93c467f2d1ffbb6826c11e19c # v4.1.1
-        with:
-          export-env: false
-        env:
-          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          APP_STORE_CONNECT_ISSUER_ID: op://maimoni/mobile-signing/apple/issuer-id
-          APP_STORE_CONNECT_KEY_ID: op://maimoni/mobile-signing/apple/key-id
-          APP_STORE_CONNECT_PRIVATE_KEY: op://maimoni/mobile-signing/apple/api-key
-          IOS_CERTIFICATE_PRIVATE_KEY: op://maimoni/mobile-signing/apple/certificate-key
-      - id: signing
-        uses: ./.github/actions/ios-signing
-        with:
-          issuer-id: ${{ steps.secrets.outputs.APP_STORE_CONNECT_ISSUER_ID }}
-          key-id: ${{ steps.secrets.outputs.APP_STORE_CONNECT_KEY_ID }}
-          private-key: ${{ steps.secrets.outputs.APP_STORE_CONNECT_PRIVATE_KEY }}
-          certificate-key: ${{ steps.secrets.outputs.IOS_CERTIFICATE_PRIVATE_KEY }}
-      - name: Build the IPA
-        env:
-          VERSION: ${{ needs.plan.outputs.ios_version }}
-          CODE: ${{ needs.plan.outputs.code }}
-          EXPORT_OPTIONS_PLIST: ${{ steps.signing.outputs.export-options-plist }}
-        run: >-
-          mise run mobile:build:ipa --
-          "--build-name=$VERSION"
-          "--build-number=$CODE"
-          "--export-options-plist=$EXPORT_OPTIONS_PLIST"
-      # Kept only for the TestFlight job; it isn't attached to the GitHub release.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios
-          path: apps/mobile/build/ios/ipa/*.ipa
-          if-no-files-found: error
-          retention-days: 7
-
   publish:
     name: Publish
-    needs: [promote, plan, android, ios]
+    needs: [promote, plan, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      # The same commit the apps were built from, so the tag can't land on anything else.
+      # The same commit the APK was built from, so the tag can't land on anything else.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.promote.outputs.sha }}
@@ -221,32 +169,3 @@ jobs:
           # Same as in the Version job: the release branch is the promoted one, not main.
           export GITHUB_REF="refs/heads/$CHANNEL"
           mise run mobile:semantic-release
-
-  testflight:
-    name: TestFlight
-    needs: publish
-    runs-on: macos-latest
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ios
-          path: ipa
-      - id: secrets
-        uses: 1password/load-secrets-action@eb2efd0703da22a93c467f2d1ffbb6826c11e19c # v4.1.1
-        with:
-          export-env: false
-        env:
-          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          APP_STORE_CONNECT_ISSUER_ID: op://maimoni/mobile-signing/apple/issuer-id
-          APP_STORE_CONNECT_KEY_ID: op://maimoni/mobile-signing/apple/key-id
-          APP_STORE_CONNECT_PRIVATE_KEY: op://maimoni/mobile-signing/apple/api-key
-      # Internal testers get it once App Store Connect finishes processing; no review involved.
-      # If this fails, re-run just this job: the release is already tagged.
-      - name: Upload to TestFlight
-        env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ steps.secrets.outputs.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ steps.secrets.outputs.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_PRIVATE_KEY: ${{ steps.secrets.outputs.APP_STORE_CONNECT_PRIVATE_KEY }}
-        run: |
-          pipx install codemagic-cli-tools==0.70.2
-          app-store-connect publish --path "$(ls ipa/*.ipa)"

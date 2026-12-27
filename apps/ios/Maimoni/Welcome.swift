@@ -1,0 +1,240 @@
+import AuthenticationServices
+import CryptoKit
+import GoogleSignIn
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Welcome: View {
+    @Environment(Store.self) private var store
+    @State private var importing = false
+    @State private var imported: Ledger?
+    @State private var confirmImport = false
+    @State private var backup = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("maimoni").font(.largeTitle.bold())
+                    Text("Organize as contas do mês e veja quanto você pode gastar por dia.")
+                        .font(.title3).foregroundStyle(.secondary)
+                    Button {
+                        Task { await store.run { try await store.useLocal() } }
+                    } label: {
+                        Text("Usar sem conta").frame(maxWidth: .infinity).foregroundStyle(.black)
+                    }
+                    .buttonStyle(.glassProminent).tint(.gold).controlSize(.large).padding(.top, 24)
+                    Text("Seus dados ficam neste iPhone.").font(.subheadline).foregroundStyle(.secondary)
+                    Button("Tenho um arquivo exportado") { importing = true }
+                    Divider().padding(.vertical, 12)
+                    NavigationLink { Login() } label: {
+                        Text("Entrar com uma conta").frame(maxWidth: .infinity)
+                    }.buttonStyle(.glass).controlSize(.large)
+                    Text("Com uma conta, você também pode usar o maimoni pelo navegador e em outros dispositivos.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if store.busy { ProgressView() }
+                }.padding(24).padding(.top, 48)
+            }
+            .disabled(store.busy)
+            .background(LinearGradient(colors: [.gold.opacity(0.2), Color(.systemGroupedBackground)],
+                                       startPoint: .top, endPoint: .center).ignoresSafeArea())
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+                do {
+                    let url = try result.get()
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    imported = try Ledger.imported(Data(contentsOf: url))
+                    confirmImport = true
+                } catch { store.error = error.localizedDescription }
+            }
+            .alert("Importar orçamento?", isPresented: $confirmImport) {
+                Button("Cancelar", role: .cancel) { imported = nil }
+                Button("Importar", role: .destructive) { backup = true }
+            } message: {
+                Text("O arquivo substituirá os dados locais desta versão do app. Sua conta não será alterada.")
+            }
+            .confirmationDialog("Incluir os dados no backup do iCloud deste iPhone?", isPresented: $backup, titleVisibility: .visible) {
+                Button("Incluir no backup") { restore(true) }
+                Button("Agora não") { restore(false) }
+                Button("Cancelar", role: .cancel) { imported = nil }
+            }
+        }
+    }
+
+    private func restore(_ enabled: Bool) {
+        guard let imported else { return }
+        Task { await store.run { try await store.importLocal(imported, backup: enabled) } }
+    }
+}
+
+private struct Login: View {
+    @Environment(Store.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    @State private var email = ""
+    @Environment(\.authorizationController) private var authorization
+    @State private var resetting = false
+    @State private var sent = false
+    @State private var password = ""
+    @State private var visible = false
+    @FocusState private var passwordFocused: Bool
+    @State private var providers: [String]?
+    @State private var retry = false
+    @State private var nonce: String?
+    private let providerHeight: CGFloat = 48
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                if let providers {
+                    if providers.contains("apple") {
+                        SignInWithAppleButton(.signIn) { request in
+                            let raw = UUID().uuidString + UUID().uuidString
+                            nonce = raw
+                            request.requestedScopes = [.email, .fullName]
+                            request.nonce = SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
+                        } onCompletion: { result in
+                            apple(result)
+                        }
+                        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                        .frame(maxWidth: .infinity).frame(height: providerHeight).clipShape(.capsule)
+                    }
+                    if providers.contains("google") {
+                        Button {
+                            Task { await store.run { try await google() } }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(uiImage: UIImage(contentsOfFile: Bundle.main.bundleURL.appending(path: "google-g.png").path)!)
+                                    .renderingMode(.original).resizable()
+                                    .frame(width: 20, height: 20).accessibilityHidden(true)
+                                Text("Entrar com o Google")
+                                    .font(.custom("GoogleSans-Regular", fixedSize: 14).weight(.medium))
+                                    .frame(height: 20)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(Color(white: 31 / 255))
+                            .padding(.horizontal, 16)
+                            .frame(maxWidth: .infinity).frame(height: providerHeight)
+                            .background(.white, in: .capsule)
+                            .overlay {
+                                Capsule().strokeBorder(Color(red: 116/255, green: 119/255, blue: 117/255), lineWidth: 1)
+                            }
+                            .contentShape(.capsule)
+                        }.buttonStyle(.plain)
+                    }
+                    if providers.contains("apple") || providers.contains("google") {
+                        HStack { Divider().frame(height: 1); Text("ou").foregroundStyle(.secondary); Divider().frame(height: 1) }
+                    }
+                } else if retry {
+                    Button("Tentar carregar opções de login novamente") { retry = false }
+                } else { ProgressView() }
+                VStack(spacing: 16) {
+                    TextField("E-mail", text: $email).textContentType(.username).keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Divider()
+                    HStack {
+                        Group {
+                            if visible { TextField("Senha", text: $password) }
+                            else { SecureField("Senha", text: $password) }
+                        }
+                        .textContentType(.password).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($passwordFocused)
+                        Button {
+                            let editing = passwordFocused
+                            visible.toggle()
+                            if editing { Task { @MainActor in passwordFocused = true } }
+                        } label: {
+                            Image(systemName: visible ? "eye.slash" : "eye").frame(width: 44, height: 44)
+                        }.accessibilityLabel(visible ? "Ocultar senha" : "Mostrar senha")
+                    }
+                }.padding(20).background(.background, in: .rect(cornerRadius: 22))
+                Button {
+                    Task { await store.run { try await store.login(email: email.trimmingCharacters(in: .whitespaces), password: password) } }
+                } label: {
+                    Text("Entrar").frame(maxWidth: .infinity).foregroundStyle(.black)
+                }
+                .buttonStyle(.glassProminent).controlSize(.large).tint(.gold)
+                .disabled(email.isEmpty || password.isEmpty)
+                Button("Entrar com passkey", systemImage: "person.badge.key") {
+                    Task { await store.run { try await passkey() } }
+                }.buttonStyle(.glass).controlSize(.large)
+                Button("Esqueci minha senha") { resetting = true }
+                if store.busy { ProgressView() }
+            }
+            .frame(maxWidth: 420)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Entrar")
+        .navigationBarTitleDisplayMode(.inline)
+        .background(Color(.systemGroupedBackground))
+        .disabled(store.busy || nonce != nil)
+        .alert("Recuperar senha", isPresented: $resetting) {
+            TextField("E-mail", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+            Button("Cancelar", role: .cancel) {}
+            Button("Enviar link") {
+                Task { sent = await store.run { try await store.resetPassword(email.trimmingCharacters(in: .whitespaces)) } }
+            }.disabled(!email.contains("@"))
+        } message: { Text("Informe o e-mail da conta para receber um link de recuperação.") }
+        .alert("Confira seu e-mail", isPresented: $sent) {
+            Button("OK") {}
+        } message: { Text("Se houver uma conta com esse e-mail, você receberá um link válido por uma hora.") }
+        .task(id: retry) {
+            guard !retry else { return }
+            do { providers = try await store.providers() }
+            catch { if !Task.isCancelled { retry = true } }
+        }
+    }
+
+    private func passkey() async throws {
+        let (domain, challenge, cookie) = try await store.passkeyOptions()
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: domain)
+        let request = provider.createCredentialAssertionRequest(challenge: challenge)
+        func encode(_ data: Data) -> String {
+            data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+        do {
+            guard case .passkeyAssertion(let key) = try await authorization.performRequest(request, options: []) else {
+                throw Failure.social
+            }
+            let id = encode(key.credentialID)
+            try await store.login(assertion: [
+                "id": id, "rawId": id, "type": "public-key", "clientExtensionResults": [String: String](),
+                "response": ["authenticatorData": encode(key.rawAuthenticatorData), "signature": encode(key.signature),
+                             "userHandle": encode(key.userID), "clientDataJSON": encode(key.rawClientDataJSON)]
+            ], cookie: cookie)
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            return
+        }
+    }
+
+    private func apple(_ result: Result<ASAuthorization, Error>) {
+        defer { nonce = nil }
+        do {
+            guard let nonce, let credential = try result.get().credential as? ASAuthorizationAppleIDCredential,
+                  let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
+                throw Failure.social
+            }
+            Task { await store.run { try await store.login(provider: "apple", token: token, nonce: nonce) } }
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            return
+        } catch { store.error = Failure.social.localizedDescription }
+    }
+
+    private func google() async throws {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }),
+              let presenter = scene.keyWindow?.rootViewController else { throw Failure.social }
+        let token: String
+        do {
+            let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter)
+            guard let value = result.user.idToken?.tokenString else { throw Failure.social }
+            token = value
+        } catch let error as NSError where error.domain == kGIDSignInErrorDomain && error.code == GIDSignInError.canceled.rawValue {
+            return
+        } catch { throw Failure.social }
+        try await store.login(provider: "google", token: token)
+    }
+}
