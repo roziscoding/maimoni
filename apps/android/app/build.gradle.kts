@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.Base64
 import java.security.MessageDigest
 import java.net.URI
 
@@ -36,11 +37,27 @@ val prepareSecureStorage by tasks.registering(Sync::class) {
 
 tasks.named("preBuild") { dependsOn(prepareSecureStorage) }
 
+val preview = providers.environmentVariable("MAIMONI_PREVIEW")
+val previewAssets = layout.buildDirectory.dir("generated/preview")
+val preparePreview by tasks.registering {
+    inputs.property("budget", preview)
+    outputs.dir(previewAssets)
+    doLast {
+        val output = previewAssets.get().file("preview.json").asFile
+        output.parentFile.mkdirs()
+        output.writeBytes(Base64.getDecoder().decode(preview.get()))
+    }
+}
+
 android {
     namespace = "app.maimoni.android"
     compileSdk = 36
     sourceSets["main"].java.directories.add(secureStorage.get().dir("android/src/main/java").asFile.path)
     sourceSets["main"].assets.directories.add(secureStorage.get().dir("assets").asFile.path)
+    if (preview.isPresent) {
+        sourceSets["debug"].assets.directories.add(previewAssets.get().asFile.path)
+        tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(preparePreview) }
+    }
 
     defaultConfig {
         applicationId = "ninja.roz.maimoni"
@@ -68,8 +85,8 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
         debug {
-            applicationIdSuffix = ".poc"
-            manifestPlaceholders["appLabel"] = "Maimoni POC"
+            applicationIdSuffix = if (preview.isPresent) ".preview" else ".poc"
+            manifestPlaceholders["appLabel"] = if (preview.isPresent) "Maimoni Preview" else "Maimoni POC"
             buildConfigField("String", "SERVER_URL", "\"http://10.0.2.2:3001\"")
         }
     }

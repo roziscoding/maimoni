@@ -121,10 +121,12 @@ final class Store {
     private let saveSession: (Credentials?) throws -> Void
     private(set) var local: Bool
 
+    static let preview = Bundle.main.bundleIdentifier == "ninja.roz.maimoni.preview"
+
     convenience init() {
-        self.init(session: Session.read(), client: URLSession(configuration: .ephemeral),
+        self.init(session: Self.preview ? nil : Session.read(), client: URLSession(configuration: .ephemeral),
                   directory: .applicationSupportDirectory, preferences: .standard, save: Session.save)
-        usesKeychain = true
+        usesKeychain = !Self.preview
     }
 
     init(session: Credentials?, client: URLSession, directory: URL, preferences: UserDefaults = .standard,

@@ -107,7 +107,9 @@ struct Settings: View {
                                " (" + (info?["CFBundleVersion"] as? String ?? "") + ")")
             }
             if store.local {
-                NavigationLink("Usar com uma conta") { Login(registering: true) }
+                if !Store.preview {
+                    NavigationLink("Usar com uma conta") { Login(registering: true) }
+                }
             } else {
                 Button("Sair da conta", role: .destructive) { leaving = true }
             }
