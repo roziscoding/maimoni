@@ -9,7 +9,7 @@
  DA2A77B984D831D8459ADA32 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../mobile/assets/sign-in/3.0x/google-g.png"; sourceTree = "<group>"; };
  DA2A77B984D831D8459ADA33 = {isa = PBXBuildFile; productRef = DA2A77B984D831D8459ADA31; };
  DA2A77B984D831D8459ADA34 = {isa = PBXBuildFile; fileRef = DA2A77B984D831D8459ADA32; };
- DA2A77B984D831D8459ADA01 = {isa = PBXProject; buildConfigurationList = DA2A77B984D831D8459ADA02; compatibilityVersion = "Xcode 16.0"; developmentRegion = "pt-BR"; knownRegions = ("pt-BR", Base); packageReferences = (DA2A77B984D831D8459ADA30); mainGroup = DA2A77B984D831D8459ADA03; productRefGroup = DA2A77B984D831D8459ADA04; targets = (DA2A77B984D831D8459ADA05); };
+ DA2A77B984D831D8459ADA01 = {isa = PBXProject; attributes = {TargetAttributes = {}; }; buildConfigurationList = DA2A77B984D831D8459ADA02; compatibilityVersion = "Xcode 16.0"; developmentRegion = "pt-BR"; knownRegions = ("pt-BR", Base); packageReferences = (DA2A77B984D831D8459ADA30); mainGroup = DA2A77B984D831D8459ADA03; productRefGroup = DA2A77B984D831D8459ADA04; targets = (DA2A77B984D831D8459ADA05); };
  DA2A77B984D831D8459ADA02 = {isa = XCConfigurationList; buildConfigurations = (DA2A77B984D831D8459ADA11, DA2A77B984D831D8459ADA12); defaultConfigurationName = Release; };
  DA2A77B984D831D8459ADA03 = {isa = PBXGroup; children = (DA2A77B984D831D8459ADA06, DA2A77B984D831D8459ADA07, DA2A77B984D831D8459ADA32, DA2A77B984D831D8459ADA04); sourceTree = "<group>"; };
  DA2A77B984D831D8459ADA04 = {isa = PBXGroup; children = (DA2A77B984D831D8459ADA08); name = Products; sourceTree = "<group>"; };
