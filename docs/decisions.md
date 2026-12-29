@@ -133,8 +133,8 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
 
 ## Mobile app with an account, offline
 
-- **The app works on a copy.** Signed in, it reads and writes a SQLite copy of the account's data (`AccountRepository`, `apps/mobile/lib/data/account_repository.dart`). Screens read without waiting for the server, except the first time after signing in and when the device has no exchange rates for a month's main currency yet.
-- **Electric was left out.** It only syncs from Postgres to the client, has no Dart client, and needs a service of its own. The hard part, sending edits made offline, would still be ours.
+- **The app works on a copy.** Signed in, it reads and writes a local copy of the account's data. Screens read without waiting for the server, except the first time after signing in and when the device has no exchange rates for a month's main currency yet.
+- **Electric was left out.** It only syncs from Postgres to the client and needs a service of its own. The hard part, sending edits made offline, would still be ours.
 - **What works offline:** creating, editing and deleting items, spends and template items, and editing a month (open day, note, locked rates).
 - **What needs a connection:** creating and deleting months, saving an item to the template, reordering the template, currencies and clearing the data. They touch several records at once, or could end in two months for the same date. The app sends the pending edits first, so the server acts on what is on screen.
 - **Edits go out one record at a time.** The outbox has one row per edited record: what the server last answered, and what was last sent. The new values are in the record itself, so any number of edits waiting to be sent goes out as one request: a POST for a new record, or a PATCH with the fields that changed and the version they changed from.
@@ -152,12 +152,11 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
 ## Mobile app without an account
 
 - **Two modes, never both.** The mobile app is used either with an account or with the data only on the device. There is no sync between them. The web always needs an account.
-- **One interface for both.** Screens and stores call `repository` (`lib/data/repository.dart`), which is `AccountRepository` when signed in and `LocalRepository` otherwise. `AccountRepository` keeps its copy through a `LocalRepository` of its own. `LocalRepository` follows the server's rules for months, items, spends, template and currencies, and fails with the same `ApiException`.
 - **Rates come straight from the providers.** Without an account the app asks Frankfurter, then Open ER API, keeps the last answer per base currency, and serves it as stale when neither answers.
-- **One file format.** `packages/shared/src/export.ts` is what `GET /api/data/export` answers and what the app exports and imports. `export.fixture.json` holds both sides to it: the shared test checks it against the schema, and the app's test imports and re-exports it unchanged.
+- **One file format.** `packages/shared/src/export.ts` is what `GET /api/data/export` answers and what the app exports and imports. The shared test checks `export.fixture.json` against the schema. Android covers backup round trips in `BudgetJsonTest.kt`.
 - **Moving between modes:**
   - Device to device: export a file, then import it on the welcome screen or in the settings. Importing replaces everything on the device.
-  - Device to account: signing in deletes the device's data, after offering an export. Nothing is uploaded or merged.
+  - Device to account: signing up or signing in can move the local budget into the account. If both have data, the user chooses which budget to keep.
   - Account to device: signing out offers to bring a copy of the account's data, read from `GET /api/data/export`.
 - **System backup, only for the database.** The database sits in `files/local` while its backup is on and in `files/local-nobackup` otherwise. Android's backup rules include only `local/`. On iOS the other folder is marked excluded from backup. The local setup asks whether to turn it on, and the settings have a switch. A database restored from a backup opens in the local mode.
 
@@ -165,4 +164,4 @@ All the arithmetic lives in one place, `packages/shared/src/summary.ts`, used by
 
 - **Shared:** calculation and expression tests, including the October sheet as a fixture.
 - **Backend:** API tests run the real Hono app against **PGlite** (in-memory Postgres in the test process) with the real migrations, so they need no Docker and never touch a real database.
-- **Mobile:** `test/flutter_test_config.dart` makes the signed in app read and write through the fake server of each test. `test/account_repository_test.dart` covers the copy on the device, against a fake server that follows the version rules.
+- **Android:** `SyncTest.kt` covers the local copy and version rules. `IntegrationTest.kt` exercises account and sync flows against an isolated backend.

@@ -1,6 +1,6 @@
 name: iOS release
 
-# Run on main. Promote native iOS independently from the Flutter APK.
+# Run on main. Promote native iOS independently from the Android APK.
 on:
   workflow_dispatch:
     inputs:
