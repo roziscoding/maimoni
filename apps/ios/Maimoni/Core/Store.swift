@@ -111,6 +111,7 @@ final class Store {
     enum ImportStrategy: String { case merge, local, account }
     private var pendingLogin: Credentials?
     private(set) var choosingImport = false
+    private(set) var needsRecovery = false
     private var session: Credentials?
     private var usesKeychain = false
     private var revoking = false
@@ -343,15 +344,41 @@ final class Store {
         guard let token = pendingLogin?.token else { return }
         pendingLogin = nil
         choosingImport = false
+        needsRecovery = false
         Task { _ = try? await request("sessions/current", method: "DELETE", bearer: token) }
+    }
+
+    func recoverAccount() throws {
+        guard needsRecovery, let credentials = pendingLogin else { throw Failure.expired }
+        let account = try Cache.read(from: directory.appending(path: credentials.owner.uuidString + ".json"))
+        try activate(credentials, account: account)
+    }
+
+    private func activate(_ credentials: Credentials, account: Cache) throws {
+        try saveSession(credentials)
+        worker?.cancel()
+        worker = nil
+        preferences.set(false, forKey: "local")
+        pendingLogin = nil
+        choosingImport = false
+        needsRecovery = false
+        session = credentials
+        local = false
+        cache = account
+        removed = nil
+        rateFailures = [:]
+        sync()
     }
 
     func transfer(_ strategy: ImportStrategy? = nil) async throws {
         guard local, var credentials = pendingLogin else { throw Failure.expired }
         do {
             let target = directory.appending(path: credentials.owner.uuidString + ".json")
-            var account = try Cache.read(from: target)
-            guard account.pending.isEmpty, account.conflicts.isEmpty else { throw Failure.conflict }
+            var account = try savedCache(at: target, owner: credentials.owner) ?? Cache()
+            guard account.pending.isEmpty, account.conflicts.isEmpty else {
+                needsRecovery = true
+                return
+            }
             let path = "data/import" + (strategy.map { "?strategy=" + $0.rawValue } ?? "")
             let data: Data
             do {
@@ -365,19 +392,8 @@ final class Store {
             account.ledger = try JSONDecoder().decode(Ledger.self, from: data)
             try account.write(to: target)
             credentials.onboarded = true
-            try saveSession(credentials)
-            worker?.cancel()
-            worker = nil
+            try activate(credentials, account: account)
             try? FileManager.default.removeItem(at: directory.appending(path: "local.json"))
-            preferences.set(false, forKey: "local")
-            pendingLogin = nil
-            choosingImport = false
-            session = credentials
-            local = false
-            cache = account
-            removed = nil
-            rateFailures = [:]
-            sync()
         } catch {
             cancelImport()
             throw Failure.transfer
@@ -480,22 +496,28 @@ final class Store {
         rateFailures = [:]
     }
 
+    private func savedCache(at target: URL, owner: UUID?) throws -> Cache? {
+        let key = "imported." + (owner?.uuidString ?? "local")
+        if FileManager.default.fileExists(atPath: target.path) {
+            let existing = try Cache.read(from: target)
+            preferences.set(true, forKey: key)
+            return existing
+        }
+        guard !preferences.bool(forKey: key), let source = FlutterImport.file(in: directory, owner: owner),
+              let restored = try FlutterImport.read(source, owner: owner) else { return nil }
+        try restored.write(to: target)
+        preferences.set(true, forKey: key)
+        return restored
+    }
+
     func load() async throws {
         date = .now
         guard signedIn else { return }
-        let target = try file
-        let key = "imported." + (session?.owner.uuidString ?? "local")
-        if FileManager.default.fileExists(atPath: target.path) {
-            cache = try Cache.read(from: target)
-            preferences.set(true, forKey: key)
-        } else if !preferences.bool(forKey: key), let source = FlutterImport.file(in: directory, owner: session?.owner),
-                  let restored = try FlutterImport.read(source, owner: session?.owner) {
-            try restored.write(to: target)
-            cache = restored
-            preferences.set(true, forKey: key)
+        if let saved = try savedCache(at: file, owner: session?.owner) {
+            cache = saved
         } else if !local {
             try await pull()
-            preferences.set(true, forKey: key)
+            if let session { preferences.set(true, forKey: "imported." + session.owner.uuidString) }
         } else { cache = Cache() }
         if local { preferences.set(true, forKey: "local") }
         if local && cache.onboarded == nil { cache.onboarded = !ledger.currencies.isEmpty }

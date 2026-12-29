@@ -138,7 +138,12 @@ struct Login: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                if store.choosingImport {
+                if store.needsRecovery {
+                    Text("Há alterações pendentes na conta").font(.headline)
+                    Text("Abra a conta para sincronizar ou revisar as alterações. Seu orçamento sem conta ficará separado. Depois, escolha “Sair” e “Usar sem conta” para retomar a transferência.")
+                    Button("Abrir conta sem transferir") { Task { await store.run { try store.recoverAccount() } } }
+                    Button("Cancelar", role: .cancel) { store.cancelImport() }
+                } else if store.choosingImport {
                     ImportChoice()
                 } else {
                     form
@@ -153,7 +158,7 @@ struct Login: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(store.choosingImport ? "Usar com uma conta" : registering ? "Criar conta" : "Entrar")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(store.busy || store.choosingImport)
+        .navigationBarBackButtonHidden(store.busy || store.choosingImport || store.needsRecovery)
         .toolbar(.hidden, for: .tabBar)
         .background(Color(.systemGroupedBackground))
         .disabled(store.busy || nonce != nil)

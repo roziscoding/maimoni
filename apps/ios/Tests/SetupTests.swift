@@ -171,6 +171,27 @@ private final class SignInServer: URLProtocol, @unchecked Sendable {
     #expect(store.ledger.main == "BRL")
 }
 
+@Test @MainActor func recoveryKeepsLocalBudgetAndAccountConflictsSeparate() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let suite = UUID().uuidString
+    let preferences = try #require(UserDefaults(suiteName: suite))
+    defer {
+        preferences.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: folder)
+    }
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [SignInServer.self]
+    let store = Store(session: nil, client: URLSession(configuration: config), directory: folder, preferences: preferences)
+    let edit = try Edit(record: "pending", path: "template/items", method: "POST", version: nil, before: [:], after: [:])
+    try Cache(conflicts: [Conflict(edit: edit)]).write(to: folder.appending(path: user.uuidString + ".json"))
+    try await store.importLocal(Ledger(currencies: [Currency(currency: "BRL", main: true)]), backup: false)
+    try await store.login(email: "user@example.org", password: "password")
+    #expect(store.local && store.needsRecovery && !store.choosingImport)
+    try store.recoverAccount()
+    #expect(!store.local && store.cache.conflicts.first?.id == "pending")
+    #expect(try Cache.read(from: folder.appending(path: "local.json")).ledger.main == "BRL")
+}
+
 @Test @MainActor func signupStartsSetup() async throws {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }

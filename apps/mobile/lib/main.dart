@@ -115,6 +115,17 @@ class _MaimoniAppState extends State<MaimoniApp> {
     _gateChanges.addListener(_onGate);
     _account.changes.addListener(_onSynced);
     _account.confirmDiscard = _confirmDiscard;
+    _account.confirmRecovery = () async {
+      final context = navigatorKey.currentContext;
+      if (context == null) return false;
+      return showConfirmSheet(
+        context,
+        title: 'Há alterações pendentes na conta',
+        message: 'Abra a conta para sincronizar ou revisar as alterações. Seu orçamento sem conta ficará separado. '
+            'Depois, escolha “Só sair” e “Usar sem conta” para retomar a transferência.',
+        confirmLabel: 'Abrir conta sem transferir',
+      );
+    };
     _lifecycle = AppLifecycleListener(onResume: () {
       if (Session.instance.signedIn && !LocalMode.instance.active) _sync();
     });

@@ -45,6 +45,17 @@ Future<String?> _authenticate(String path, Map<String, dynamic> body, {Map<Strin
   final session = Session.instance;
   if (local.active) {
     try {
+      if (user is! Map || user['id'] is! String) throw ApiException('Conta inválida.');
+      if (await AccountRepository.instance.needsRecovery(user['id'] as String)) {
+        if (!await AccountRepository.instance.confirmRecovery()) {
+          Api.instance.request('DELETE', '/sessions/current', bearer: token).ignore();
+          return null;
+        }
+        session.setToken(token);
+        session.setUser(profile);
+        await local.pause();
+        return null;
+      }
       final budget = await local.repository.export();
       Future<Json> transfer([ImportStrategy? strategy]) async {
         final response = await Api.instance.request('POST', '/data/import', body: budget, bearer: token,
@@ -64,7 +75,7 @@ Future<String?> _authenticate(String path, Map<String, dynamic> body, {Map<Strin
         }
         snapshot = await transfer(strategy);
       }
-      if (user is! Map || snapshot['userId'] != user['id']) throw ApiException('Conta inválida.');
+      if (snapshot['userId'] != user['id']) throw ApiException('Conta inválida.');
       session.setToken(token);
       await AccountRepository.instance.open(snapshot);
       if (profile != null) session.setUser(SessionUser(name: profile.name, email: profile.email));

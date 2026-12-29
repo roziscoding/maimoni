@@ -41,6 +41,7 @@ class AccountRepository extends ChangeNotifier implements Repository {
   /// Asked before deleting the edits another account left unsent or to review. `false` keeps
   /// them and ends the session.
   Future<bool> Function(int pending) confirmDiscard = (_) async => false;
+  Future<bool> Function() confirmRecovery = () async => false;
 
   /// Goes up when a sync changed what is stored, so the screens read it again.
   final changes = ValueNotifier<int>(0);
@@ -112,6 +113,12 @@ class AccountRepository extends ChangeNotifier implements Repository {
 
   Future<String?> _storedOwner() async =>
       (await (_db.select(_db.meta)..where((row) => row.key.equals(_ownerKey))).getSingleOrNull())?.value;
+
+  Future<bool> needsRecovery(String userId) async {
+    if (await _storedOwner() != userId) return false;
+    await recount();
+    return pending > 0 || conflicts > 0;
+  }
 
   Future<void> _open(Json? imported) async {
     final session = Session.instance;

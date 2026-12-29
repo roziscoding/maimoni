@@ -562,6 +562,14 @@ void main() {
       Session.instance.setToken('t2');
     }
 
+    test('only the account with retained edits needs recovery before import', () async {
+      await leaveUnsent();
+      expect(await account.needsRecovery('other'), isFalse);
+      expect(await account.needsRecovery('u1'), isTrue);
+      await account.sync();
+      expect(await account.needsRecovery('u1'), isFalse);
+    });
+
     test('of the same account sends what was left', () async {
       await leaveUnsent();
 
