@@ -66,6 +66,7 @@ class Api implements Repository {
     Map<String, String>? query,
     Map<String, String>? headers,
     String? bearer,
+    bool storeToken = true,
   }) async {
     var uri = Uri.parse('$serverUrl/api$path');
     if (query != null) uri = uri.replace(queryParameters: query);
@@ -92,7 +93,7 @@ class Api implements Repository {
     // Better Auth's bearer plugin sends the token on sign in and when it renews the session. Ignored
     // when the session changed while the request was in flight.
     final issued = response.headers['set-auth-token'];
-    if (issued != null && issued.isNotEmpty && bearer == null && session.token == token) session.setToken(issued);
+    if (storeToken && issued != null && issued.isNotEmpty && bearer == null && session.token == token) session.setToken(issued);
     Object? data;
     try {
       // Decoded as UTF-8 explicitly: without a charset in the content type, `body` falls back to Latin-1.

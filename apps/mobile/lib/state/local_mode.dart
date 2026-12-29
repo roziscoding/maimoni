@@ -105,6 +105,13 @@ class LocalMode extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Keep this budget for the next “Usar sem conta” while the previous account is recovered.
+  Future<void> pause() async {
+    await _persist(false);
+    _active = false;
+    notifyListeners();
+  }
+
   /// Stops using the app without an account and deletes everything stored on the device.
   Future<void> leave() async {
     final db = repository.db;

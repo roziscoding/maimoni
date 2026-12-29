@@ -104,6 +104,7 @@ enum _Gate {
 
 class _MaimoniAppState extends State<MaimoniApp> {
   _Gate _gate = _Gate.current;
+  bool _local = LocalMode.instance.active;
   final _gateChanges = Listenable.merge([Session.instance, LocalMode.instance]);
   final _account = AccountRepository.instance;
   late final AppLifecycleListener _lifecycle;
@@ -114,6 +115,17 @@ class _MaimoniAppState extends State<MaimoniApp> {
     _gateChanges.addListener(_onGate);
     _account.changes.addListener(_onSynced);
     _account.confirmDiscard = _confirmDiscard;
+    _account.confirmRecovery = () async {
+      final context = navigatorKey.currentContext;
+      if (context == null) return false;
+      return showConfirmSheet(
+        context,
+        title: 'Há alterações pendentes na conta',
+        message: 'Abra a conta para sincronizar ou revisar as alterações. Seu orçamento sem conta ficará separado. '
+            'Depois, escolha “Só sair” e “Usar sem conta” para retomar a transferência.',
+        confirmLabel: 'Abrir conta sem transferir',
+      );
+    };
     _lifecycle = AppLifecycleListener(onResume: () {
       if (Session.instance.signedIn && !LocalMode.instance.active) _sync();
     });
@@ -137,10 +149,17 @@ class _MaimoniAppState extends State<MaimoniApp> {
   /// of one survives into the other, and when the user turns out to still have the first-run setup to go through.
   void _onGate() {
     final gate = _Gate.current;
-    if (gate == _gate) return;
+    final switched = _local && !LocalMode.instance.active && Session.instance.signedIn;
+    _local = LocalMode.instance.active;
+    if (gate == _gate && !switched) return;
+    if (switched) {
+      MonthsStore.instance.reset();
+      CurrenciesStore.instance.reset();
+      messengerKey.currentState?.clearSnackBars();
+    }
     final previous = _gate;
     _gate = gate;
-    if (previous == _Gate.welcome) {
+    if (previous == _Gate.welcome || switched) {
       MonthsStore.instance.refresh();
       CurrenciesStore.instance.refresh();
     } else if (gate == _Gate.welcome) {

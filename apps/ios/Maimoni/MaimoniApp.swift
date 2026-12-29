@@ -76,6 +76,7 @@ struct Root: View {
                     Tab("Modelo", systemImage: "list.bullet.rectangle") { NavigationStack { Plan(monthID: nil) } }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) { SyncStatus() }
+                .id(store.local)
             }
         }
         .storeErrors()

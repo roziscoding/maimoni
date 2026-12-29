@@ -68,6 +68,10 @@ enum Failure: String, LocalizedError {
     case throttled = "Muitas tentativas. Aguarde um pouco e tente de novo."
     case invalidExport = "Escolha um arquivo JSON exportado pelo maimoni."
     case inUse = "Uma das moedas ainda tem valores. Remova esses itens antes de desmarcá-la."
+    case registered = "Já existe uma conta com esse e-mail. Entre com sua senha."
+    case signupDisabled = "O cadastro está desativado neste servidor."
+    case signup = "Confira seu nome, e-mail e senha."
+    case transfer = "Seus dados continuam neste iPhone. Entre na conta para tentar a transferência novamente."
     case login = "Confira seu e-mail e senha."
     case expired = "Sua sessão expirou. Entre novamente."
     case conflict = "Os dados mudaram. Atualize antes de editar de novo."
@@ -104,6 +108,10 @@ private struct Rejection: Error {
 
 @MainActor @Observable
 final class Store {
+    enum ImportStrategy: String { case merge, local, account }
+    private var pendingLogin: Credentials?
+    private(set) var choosingImport = false
+    private(set) var needsRecovery = false
     private var session: Credentials?
     private var usesKeychain = false
     private var revoking = false
@@ -201,14 +209,14 @@ final class Store {
     }
 
     private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil,
-                         queued: Bool = false, cookie: String? = nil) async throws -> Data {
+                         queued: Bool = false, cookie: String? = nil, bearer: String? = nil) async throws -> Data {
         let owner = session?.owner
         var request = URLRequest(url: URL(string: "https://maimoni.roz.ninja/api/" + path)!)
         request.httpMethod = method
         request.timeoutInterval = 20
         request.httpShouldHandleCookies = false
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        if let session { request.setValue("Bearer " + session.token, forHTTPHeaderField: "Authorization") }
+        if let token = bearer ?? session?.token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         if let cookie {
             request.setValue(cookie, forHTTPHeaderField: "Cookie")
             request.setValue("https://maimoni.roz.ninja", forHTTPHeaderField: "Origin")
@@ -222,6 +230,13 @@ final class Store {
         guard owner == session?.owner else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else { throw Failure.refused }
         if http.statusCode == 429 { throw Failure.throttled }
+        if path == "auth/sign-up/email", !(200...299).contains(http.statusCode) {
+            switch (try? Edit.fields(data))?["code"] as? String {
+            case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": throw Failure.registered
+            case "EMAIL_PASSWORD_SIGN_UP_DISABLED": throw Failure.signupDisabled
+            default: throw Failure.signup
+            }
+        }
         if path == "auth/sign-in/social", !(200...299).contains(http.statusCode) {
             let failure = try? Edit.fields(data)
             if failure?["code"] as? String == "OAUTH_LINK_ERROR", failure?["message"] as? String == "signup disabled" {
@@ -241,13 +256,19 @@ final class Store {
         if http.statusCode == 409 { throw Failure.conflict }
         guard (200...299).contains(http.statusCode) else { throw Failure.refused }
         let renewed = http.value(forHTTPHeaderField: "set-auth-token")
-        if path == "auth/sign-in/email" || path == "auth/sign-in/social" || path == "auth/passkey/verify-authentication" {
+        if path == "auth/sign-up/email" || path == "auth/sign-in/email" || path == "auth/sign-in/social" || path == "auth/passkey/verify-authentication" {
             let login = try JSONDecoder().decode(Identity.self, from: data)
             guard let token = renewed ?? login.token ?? login.session?.token, !token.isEmpty else { throw Failure.login }
             let credentials = Credentials(owner: login.user.id, token: token,
                                           onboarded: login.user.onboarded ?? true, name: login.user.name, email: login.user.email)
-            try saveSession(credentials)
-            session = credentials
+            if local {
+                pendingLogin = credentials
+                try await transfer()
+            } else {
+                try saveSession(credentials)
+                session = credentials
+                try await load()
+            }
         } else if var current = session {
             if path == "auth/get-session" {
                 guard let user = try JSONDecoder().decode(Identity?.self, from: data)?.user, user.id == owner else {
@@ -291,7 +312,6 @@ final class Store {
     func login(assertion: [String: Any], cookie: String) async throws {
         _ = try await request("auth/passkey/verify-authentication", method: "POST",
                               body: ["response": assertion], cookie: cookie)
-        try await load()
     }
 
     func providers() async throws -> [String] {
@@ -302,12 +322,82 @@ final class Store {
         var identity = ["token": token]
         identity["nonce"] = nonce
         _ = try await request("auth/sign-in/social", method: "POST", body: ["provider": provider, "idToken": identity])
-        try await load()
     }
 
-    func login(email: String, password: String) async throws {
-        _ = try await request("auth/sign-in/email", method: "POST", body: ["email": email, "password": password])
-        try await load()
+    func login(email: String, password: String, name: String? = nil) async throws {
+        var body = ["email": email, "password": password]
+        body["name"] = name
+        _ = try await request(name == nil ? "auth/sign-in/email" : "auth/sign-up/email", method: "POST", body: body)
+    }
+
+    func exportBeforeReplacing(_ strategy: ImportStrategy) async throws -> Data {
+        guard let pendingLogin else { throw Failure.expired }
+        if strategy == .local {
+            let data = try await request("data/export", bearer: pendingLogin.token)
+            _ = try Ledger.imported(data)
+            return data
+        }
+        return try ledger.exported()
+    }
+
+    func cancelImport() {
+        guard let token = pendingLogin?.token else { return }
+        pendingLogin = nil
+        choosingImport = false
+        needsRecovery = false
+        Task { _ = try? await request("sessions/current", method: "DELETE", bearer: token) }
+    }
+
+    func recoverAccount() throws {
+        guard needsRecovery, let credentials = pendingLogin else { throw Failure.expired }
+        let account = try Cache.read(from: directory.appending(path: credentials.owner.uuidString + ".json"))
+        try activate(credentials, account: account)
+    }
+
+    private func activate(_ credentials: Credentials, account: Cache) throws {
+        try saveSession(credentials)
+        worker?.cancel()
+        worker = nil
+        preferences.set(false, forKey: "local")
+        pendingLogin = nil
+        choosingImport = false
+        needsRecovery = false
+        session = credentials
+        local = false
+        cache = account
+        removed = nil
+        rateFailures = [:]
+        sync()
+    }
+
+    func transfer(_ strategy: ImportStrategy? = nil) async throws {
+        guard local, var credentials = pendingLogin else { throw Failure.expired }
+        do {
+            let target = directory.appending(path: credentials.owner.uuidString + ".json")
+            var account = try savedCache(at: target, owner: credentials.owner) ?? Cache()
+            guard account.pending.isEmpty, account.conflicts.isEmpty else {
+                needsRecovery = true
+                return
+            }
+            let path = "data/import" + (strategy.map { "?strategy=" + $0.rawValue } ?? "")
+            let data: Data
+            do {
+                data = try await request(path, method: "POST", body: Edit.fields(ledger.exported()), bearer: credentials.token)
+            } catch Failure.conflict where strategy == nil {
+                choosingImport = true
+                return
+            }
+            struct Owner: Decodable { let userId: UUID }
+            guard try JSONDecoder().decode(Owner.self, from: data).userId == credentials.owner else { throw Failure.session }
+            account.ledger = try JSONDecoder().decode(Ledger.self, from: data)
+            try account.write(to: target)
+            credentials.onboarded = true
+            try activate(credentials, account: account)
+            try? FileManager.default.removeItem(at: directory.appending(path: "local.json"))
+        } catch {
+            cancelImport()
+            throw Failure.transfer
+        }
     }
 
     func useLocal() async throws {
@@ -406,22 +496,28 @@ final class Store {
         rateFailures = [:]
     }
 
+    private func savedCache(at target: URL, owner: UUID?) throws -> Cache? {
+        let key = "imported." + (owner?.uuidString ?? "local")
+        if FileManager.default.fileExists(atPath: target.path) {
+            let existing = try Cache.read(from: target)
+            preferences.set(true, forKey: key)
+            return existing
+        }
+        guard !preferences.bool(forKey: key), let source = FlutterImport.file(in: directory, owner: owner),
+              let restored = try FlutterImport.read(source, owner: owner) else { return nil }
+        try restored.write(to: target)
+        preferences.set(true, forKey: key)
+        return restored
+    }
+
     func load() async throws {
         date = .now
         guard signedIn else { return }
-        let target = try file
-        let key = "imported." + (session?.owner.uuidString ?? "local")
-        if FileManager.default.fileExists(atPath: target.path) {
-            cache = try Cache.read(from: target)
-            preferences.set(true, forKey: key)
-        } else if !preferences.bool(forKey: key), let source = FlutterImport.file(in: directory, owner: session?.owner),
-                  let restored = try FlutterImport.read(source, owner: session?.owner) {
-            try restored.write(to: target)
-            cache = restored
-            preferences.set(true, forKey: key)
+        if let saved = try savedCache(at: file, owner: session?.owner) {
+            cache = saved
         } else if !local {
             try await pull()
-            preferences.set(true, forKey: key)
+            if let session { preferences.set(true, forKey: "imported." + session.owner.uuidString) }
         } else { cache = Cache() }
         if local { preferences.set(true, forKey: "local") }
         if local && cache.onboarded == nil { cache.onboarded = !ledger.currencies.isEmpty }
@@ -759,13 +855,6 @@ extension Store {
         await refresh()
         guard session != nil, cache.pending.isEmpty, cache.conflicts.isEmpty else { throw Failure.conflict }
         return try await request("data/export")
-    }
-
-    func leaveLocal() async throws {
-        guard local else { throw Failure.refused }
-        worker?.cancel()
-        try FileManager.default.removeItem(at: file)
-        try reset()
     }
 
     func switchToLocal(backup: Bool) async throws {
