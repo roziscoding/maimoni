@@ -54,6 +54,16 @@ class LegacyTest {
     }
 
     @Test
+    fun clearedFlutterDatabaseDoesNotBlockCopyingAnAccount() {
+        assertNull(restoreLocal { emptyList() })
+        val setup = restoreLocal { sql ->
+            if ("FROM currencies" in sql) tables.getValue("currencies") else emptyList()
+        }
+        assertEquals("BRL", requireNotNull(setup).first.main)
+        assertFalse(setup.second)
+    }
+
+    @Test
     fun migratesDriftRecordsAndRetainsLinksVersionsLocksAndCachedQuotes() {
         val budget = migrated()
         assertEquals(listOf("BRL"), budget.offered)

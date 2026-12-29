@@ -17,10 +17,15 @@ internal fun legacyLocal(context: Context): Pair<Budget, Boolean>? {
     val file = listOf("local", "local-nobackup")
         .map { File(context.filesDir, "$it/maimoni.sqlite") }
         .firstOrNull { it.isFile } ?: return null
-    return file.openLegacy().use { db ->
-        val setting = db.queryRows("SELECT value FROM meta WHERE key = 'onboarded'").singleOrNull()
-        restoreBudget(emptyMap(), db::queryRows) to (setting?.getString("value") == "true")
-    }
+    return file.openLegacy().use { db -> restoreLocal(db::queryRows) }
+}
+
+internal fun restoreLocal(queryRows: (String) -> List<JSONObject>): Pair<Budget, Boolean>? {
+    val setting = queryRows("SELECT value FROM meta WHERE key = 'onboarded'").singleOrNull()
+    val budget = restoreBudget(emptyMap(), queryRows)
+    // Flutter cleared every table on leaving local mode, but kept the SQLite file.
+    if (setting == null && budget == Budget(emptyList(), emptyList())) return null
+    return budget to (setting?.getString("value") == "true")
 }
 
 internal fun legacyAccount(context: Context, userId: String): SyncState? {

@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                     appearance = it
                 }
                 reset?.let { link ->
-                    key(link) { NewPassword(link) { intent.data = null; reset = null } }
+                    key(link) { NewPassword(link, store::resume) { intent.data = null; reset = null } }
                 }
             }
         }

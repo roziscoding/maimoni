@@ -325,10 +325,14 @@ private fun cents(value: Double) = floor(value * 100 + 0.5) / 100
 data class Amount(val value: Double, val expression: String?)
 
 /** Expenses are positive and income is negative on the wire, including the expression. */
-fun spendAmount(input: String, income: Boolean): Amount? {
+fun spendAmount(input: String, income: Boolean, original: Spend? = null): Amount? {
+    // Editing a note must not re-round a legacy signed expression after reversing its sign.
+    if (original != null && original.income == income && original.amountText() == input)
+        return Amount(original.amount, original.expression)
     val amount = parseAmount(input) ?: return null
+    if (amount.value <= 0) return null
     if (!income) return amount
-    if (amount.value <= 0 || (amount.expression?.length ?: 0) > 197) return null
+    if ((amount.expression?.length ?: 0) > 197) return null
     return Amount(-amount.value, amount.expression?.let { "-($it)" })
 }
 

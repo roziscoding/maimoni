@@ -128,7 +128,10 @@ internal class Storage(private val context: Context) {
     private fun hasLegacy() = !prefs.getBoolean("imported", false) &&
         listOf("local", "local-nobackup").any { File(context.filesDir, "$it/maimoni.sqlite").exists() }
 
-    val hasLocal get() = localFile.baseFile.exists() || hasLegacy()
+    val hasLocal get() = localFile.baseFile.exists() || (hasLegacy() && runCatching {
+        // An unreadable file still needs a confirmation before replacement.
+        legacyLocal(context) != null
+    }.getOrDefault(true))
 
     fun local(): Pair<Budget, Boolean>? {
         if (localFile.baseFile.exists()) {

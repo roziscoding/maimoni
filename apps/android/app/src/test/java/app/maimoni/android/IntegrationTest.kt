@@ -30,8 +30,6 @@ class IntegrationTest {
     private suspend fun register(name: String): Session =
         signInEmail("$name@example.org", password, name, Http(baseUrl = url))
 
-    private suspend fun Http.send(write: SyncRequest) = request(write.method, write.path, write.body)
-
     private suspend fun Http.drain(queue: SyncState): SyncState {
         var state = queue
         repeat(15) {
@@ -57,6 +55,7 @@ class IntegrationTest {
         assertFalse(link.welcome)
         val token = requireNotNull(link.token)
         http.resetPassword(token, "changed password")
+        assertNull(Http(account.token, url).checkSession())
         val loggedIn = signInEmail(account.email, "changed password", null, http)
         assertEquals(account.id, loggedIn.id)
         val failure = runCatching { http.resetPassword(token, password) }.exceptionOrNull()
@@ -145,6 +144,25 @@ class IntegrationTest {
         assertEquals("Táxi", replaced.months.single().spends.single().note)
         assertTrue(replaced.template.isEmpty())
         assertEquals(replaced, http.snapshot(account.id))
+    }
+
+    @Test
+    fun staleMonthCannotDeleteOrAddSpendingToItsReplacement() = runBlocking {
+        val account = register("replacement")
+        val http = Http(account.token, url)
+        val local = Budget(emptyList(), emptyList(), listOf(UserCurrency("BRL", main = true)))
+        val before = http.importLocal(account.id, local.put(Month(date, emptyList())), null)
+        val old = before.months.single()
+        val delete = requireNotNull(onlineRequest(before, before.copy(months = emptyList())))
+        http.send(delete)
+        http.send(requireNotNull(onlineRequest(local, local.put(local.newMonth(date, true)))))
+        val replacement = http.snapshot(account.id)
+        assertTrue(old.id != replacement.months.single().id)
+        val pending = SyncState(before).change(before.put(old.put(Spend(1, 7.0, "Café"))))
+        assertTrue(http.drain(pending).conflicts.isNotEmpty())
+        val failure = runCatching { http.send(delete) }.exceptionOrNull()
+        assertEquals(404, (failure as ApiException).status)
+        assertEquals(replacement, http.snapshot(account.id))
     }
 
     @Test

@@ -492,7 +492,7 @@ fun SpendEditor(
         focusedLabelColor = accent, focusedBorderColor = accent, cursorColor = accent,
     )
     fun submit(another: Boolean = false) {
-        val parsed = spendAmount(value.text, income)
+        val parsed = spendAmount(value.text, income, spend)
         if (parsed == null) {
             invalid = true
             return
@@ -548,9 +548,9 @@ fun SpendEditor(
                     textStyle = MaterialTheme.typography.headlineSmall,
                 )
             }
-            val calculation = spendAmount(value.text, income)
+            val calculation = spendAmount(value.text, income, spend)
             if (invalid) {
-                Text("Digite um valor ou uma conta como 4,50+2.", color = MaterialTheme.colorScheme.error)
+                Text("Digite um valor positivo ou uma conta como 4,50+2.", color = MaterialTheme.colorScheme.error)
             } else if (calculation?.expression != null) {
                 Text("= ${money(abs(calculation.value), code)}", color = accent)
             }

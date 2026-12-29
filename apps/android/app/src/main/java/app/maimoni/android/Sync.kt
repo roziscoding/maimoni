@@ -4,7 +4,25 @@ import java.io.Serializable
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class SyncRequest(val path: String, val method: String, val body: JSONObject? = null)
+data class SyncRequest(
+    val path: String,
+    val method: String,
+    val body: JSONObject? = null,
+    val expectedMonthId: String? = null,
+)
+
+internal suspend fun Http.send(write: SyncRequest): Response {
+    // These endpoints address the month by date. It may have been recreated while offline.
+    if (write.expectedMonthId != null) {
+        val path = if (write.method == "DELETE") write.path else write.path.substringBeforeLast('/')
+        val detail = request("GET", path).data as JSONObject
+        if (detail.getJSONObject("month").getString("id") != write.expectedMonthId) {
+            val message = "O mês foi substituído na conta. Atualize os dados antes de continuar."
+            throw ApiException(message, 404, JSONObject().put("error", message))
+        }
+    }
+    return request(write.method, write.path, write.body)
+}
 
 private val Month.path get() = "months/${date.year}/${date.monthValue}"
 
@@ -21,7 +39,7 @@ fun onlineRequest(before: Budget, after: Budget): SyncRequest? {
     }
     val old = before.months.associateBy { it.id }
     val next = after.months.associateBy { it.id }
-    old.values.firstOrNull { it.id !in next }?.let { return SyncRequest(it.path, "DELETE") }
+    old.values.firstOrNull { it.id !in next }?.let { return SyncRequest(it.path, "DELETE", expectedMonthId = it.id) }
     next.values.firstOrNull { it.id !in old }?.let { month ->
         return SyncRequest("months", "POST", JSONObject().apply {
             put("year", month.date.year)
@@ -273,7 +291,12 @@ data class SyncState(
         return update(next, pending + budget.edits(next))
     }
 
-    fun request(): SyncRequest? = pending.firstOrNull()?.request()
+    fun request(): SyncRequest? {
+        val write = pending.firstOrNull()?.request() ?: return null
+        if (write.method != "POST" || !write.path.startsWith("months/")) return write
+        val month = budget.months.first { it.path == write.path.substringBeforeLast('/') }
+        return write.copy(expectedMonthId = month.id)
+    }
 
     fun reply(status: Int, body: JSONObject?): SyncState {
         val edit = pending.first()

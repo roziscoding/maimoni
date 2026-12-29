@@ -266,7 +266,7 @@ fun Welcome(
 }
 
 @Composable
-internal fun NewPassword(link: PasswordLink, close: () -> Unit) {
+internal fun NewPassword(link: PasswordLink, onReset: () -> Unit, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -315,6 +315,7 @@ internal fun NewPassword(link: PasswordLink, close: () -> Unit) {
                                     result = "Se existir uma conta para ${email.trim()}, enviamos um novo link."
                                 } else {
                                     Http().resetPassword(requireNotNull(link.token), password)
+                                    onReset()
                                     password = ""
                                     result = if (link.welcome) "Senha criada. Entre com seu e-mail e senha." else "Senha alterada. Entre com a nova senha."
                                 }

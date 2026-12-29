@@ -288,6 +288,17 @@ class BudgetTest {
     }
 
     @Test
+    fun expenseAndIncomeRequirePositiveInputAndPreserveExistingRounding() {
+        for (income in listOf(false, true)) {
+            assertNull(spendAmount("10-20", income))
+            assertNull(spendAmount("3-3", income))
+        }
+        val old = Spend(1, -0.12, "Troco", expression = "1-9/8")
+        assertEquals(Amount(-0.12, "1-9/8"), spendAmount(old.amountText(), true, old))
+        assertEquals(Amount(-3.0, null), spendAmount("3", true, old))
+    }
+
+    @Test
     fun dailyIncomeRoundTripsExpressionsAndIncreasesRemainingBalance() {
         val income = requireNotNull(spendAmount("12,5+3", true))
         val entry = Spend(16, income.value, expression = income.expression)

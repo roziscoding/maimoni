@@ -90,7 +90,7 @@ internal class Store(app: Application) : AndroidViewModel(app) {
             val identity = storage.readIdentity()
             if (identity.local || identity.session != null) identity else storage.restoreFlutterAccount() ?: identity
         }
-        hasLocal = withContext(disk) { storage.hasLocal }
+        hasLocal = saved.local || withContext(disk) { storage.hasLocal }
         when {
             saved.local -> {
                 identity = saved
@@ -346,7 +346,7 @@ internal class Store(app: Application) : AndroidViewModel(app) {
                 job {
                     drain()
                     if (state.conflicts.isNotEmpty()) throw ApiException("Revise os conflitos antes de continuar.")
-                    send(write)
+                    requireNotNull(http).send(write)
                     pull()
                 }
                 return
@@ -371,8 +371,6 @@ internal class Store(app: Application) : AndroidViewModel(app) {
         schedule()
     }
 
-    private suspend fun send(write: SyncRequest) = requireNotNull(http).request(write.method, write.path, write.body)
-
     private suspend fun drain() {
         while (true) {
             val request = state.request() ?: return
@@ -381,7 +379,7 @@ internal class Store(app: Application) : AndroidViewModel(app) {
                 if (saving?.await() == false) throw ApiException("Não foi possível salvar as alterações no aparelho.")
             }
             val next = try {
-                val result = send(request)
+                val result = requireNotNull(http).send(request)
                 state.reply(200, result.data as? JSONObject)
             } catch (e: ApiException) {
                 if (e.status !in listOf(400, 404, 409) || e.data?.has("error") != true) throw e
@@ -407,7 +405,7 @@ internal class Store(app: Application) : AndroidViewModel(app) {
         if (create && budget.months.none { it.date == date }) {
             val month = budget.newMonth(date, true)
             if (local) state = SyncState(budget.put(month)) else {
-                send(requireNotNull(onlineRequest(budget, budget.put(month))))
+                requireNotNull(http).send(requireNotNull(onlineRequest(budget, budget.put(month))))
                 pull()
             }
         }
@@ -446,9 +444,14 @@ internal class Store(app: Application) : AndroidViewModel(app) {
         if (session != null) refresh(checkSession = true)
     }
 
+    private var recheckSession = false
+
     fun refresh(checkSession: Boolean = false) {
         val client = http ?: return
-        if (syncing) return
+        if (syncing) {
+            if (checkSession) recheckSession = true
+            return
+        }
         syncing = true
         viewModelScope.launch {
             try {
@@ -490,7 +493,10 @@ internal class Store(app: Application) : AndroidViewModel(app) {
                 }
             } finally {
                 syncing = false
-                if (http != null && state.pending.isNotEmpty()) schedule()
+                if (recheckSession) {
+                    recheckSession = false
+                    refresh(checkSession = true)
+                } else if (http != null && state.pending.isNotEmpty()) schedule()
             }
         }
     }

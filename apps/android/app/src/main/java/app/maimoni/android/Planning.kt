@@ -61,9 +61,9 @@ fun Planning(
     var selected by rememberSaveable(template) { mutableStateOf<YearMonth?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var requested by rememberSaveable { mutableStateOf<YearMonth?>(null) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
     var help by rememberSaveable { mutableStateOf(false) }
     val month = budget.months.find { it.date == selected }
+    var deleting by rememberSaveable(month?.id) { mutableStateOf(false) }
     LaunchedEffect(requested, budget.months) {
         if (requested != null && budget.months.any { it.date == requested }) {
             selected = requested
@@ -377,8 +377,15 @@ private fun Plan(
                         item {
                             Rates(plan, sections, info, onRefresh, onLock)
                             SectionTitle("Anotações")
+                            // The server trims notes. Keep whitespace while typing through a sync.
+                            var draft by rememberSaveable(plan.id) { mutableStateOf(plan.note) }
                             OutlinedTextField(
-                                value = plan.note, onValueChange = { onNote(it.take(2000)) }, modifier = Modifier.fillMaxWidth(),
+                                value = draft.takeIf { it.trim() == plan.note.trim() } ?: plan.note,
+                                onValueChange = {
+                                    draft = it.take(2000)
+                                    onNote(draft.trim())
+                                },
+                                modifier = Modifier.fillMaxWidth(),
                                 placeholder = { Text("Algo para lembrar deste mês") }, minLines = 3, maxLines = 12,
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                             )
