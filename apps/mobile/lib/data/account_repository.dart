@@ -90,13 +90,19 @@ class AccountRepository extends ChangeNotifier implements Repository {
   String? _owner;
   Future<void>? _opening;
 
+  /// Open the imported snapshot without another round trip or reusing an earlier session's copy.
+  Future<void> open(Json snapshot) {
+    detach();
+    return _ready(snapshot);
+  }
+
   /// Waits until the copy is known to be the signed in account's. Only asks the server when the
   /// session doesn't say whose it is yet, which is the case right after signing in.
-  Future<void> _ready() {
+  Future<void> _ready([Json? snapshot]) {
     final pending = _opening;
     if (pending != null) return pending;
     late final Future<void> request;
-    request = _open().onError((Object error, stack) {
+    request = _open(snapshot).onError((Object error, stack) {
       // The next read tries again.
       if (identical(_opening, request)) _opening = null;
       Error.throwWithStackTrace(error, stack);
@@ -107,12 +113,12 @@ class AccountRepository extends ChangeNotifier implements Repository {
   Future<String?> _storedOwner() async =>
       (await (_db.select(_db.meta)..where((row) => row.key.equals(_ownerKey))).getSingleOrNull())?.value;
 
-  Future<void> _open() async {
+  Future<void> _open(Json? imported) async {
     final session = Session.instance;
     // A screen on its way out can still read after the session ended.
     if (!session.signedIn) throw ApiException('Entre na sua conta.', status: 401);
     final owner = await _storedOwner();
-    if (owner != null && owner == session.userId) {
+    if (imported == null && owner != null && owner == session.userId) {
       _owner = owner;
       return recount();
     }
@@ -120,7 +126,7 @@ class AccountRepository extends ChangeNotifier implements Repository {
     await recount();
     await _exclusive(() async {
       final token = session.token;
-      final snapshot = await _snapshot();
+      final snapshot = imported ?? await _snapshot();
       final userId = snapshot['userId'] as String;
       if (owner != null && owner != userId) {
         final left = await _outboxCount() + await _db.conflicts.count().getSingle();

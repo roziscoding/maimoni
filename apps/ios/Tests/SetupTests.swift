@@ -57,6 +57,7 @@ private final class SignInServer: URLProtocol, @unchecked Sendable {
             let url = try #require(request.url)
             let result: Any
             var headers = [String: String]()
+            var status = 200
             let profile: [String: Any] = ["id": user.uuidString, "name": "Joana Silva", "onboarded": false]
             if request.httpMethod == "DELETE" {
                 #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer account-session")
@@ -73,6 +74,21 @@ private final class SignInServer: URLProtocol, @unchecked Sendable {
                     body = try Edit.fields(request.httpBody ?? Data())
                 }
                 switch url.path {
+                case "/api/auth/sign-up/email", "/api/auth/sign-in/email":
+                    if url.path.contains("sign-up") { #expect(body["name"] as? String == "Joana") }
+                    result = ["user": profile, "token": "account-session"]
+                case "/api/data/import":
+                    #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer account-session")
+                    #expect(body["format"] as? String == "maimoni-export")
+                    if url.query == nil {
+                        status = 409
+                        result = ["error": "Essa conta já tem dados."]
+                    } else {
+                        #expect(url.query == "strategy=merge")
+                        var snapshot = body
+                        snapshot["userId"] = user.uuidString
+                        result = snapshot
+                    }
                 case "/api/password-reset":
                     #expect(body["email"] as? String == "user@example.org")
                     result = [:] as [String: String]
@@ -100,6 +116,9 @@ private final class SignInServer: URLProtocol, @unchecked Sendable {
                 case "/api/auth/passkey/generate-authenticate-options":
                     headers["Set-Cookie"] = "challenge=signed%2Fcookie; Secure; HttpOnly; Path=/"
                     result = ["rpId": "maimoni.roz.ninja", "challenge": "-_8"]
+                case "/api/data/export":
+                    #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer account-session")
+                    result = try Edit.fields(Ledger(currencies: [Currency(currency: "USD", main: true)]).exported())
                 case "/api/flags": result = ["purge": true]
                 case "/api/sessions":
                     result = [["id": "current", "current": true, "createdAt": "2026-11-27T10:00:00Z"],
@@ -115,7 +134,7 @@ private final class SignInServer: URLProtocol, @unchecked Sendable {
                 }
             }
             let data = try JSONSerialization.data(withJSONObject: result)
-            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)!
+            let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)
@@ -123,6 +142,43 @@ private final class SignInServer: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: error)
         }
     }
+}
+
+@Test @MainActor func migrationWaitsForChoiceAndExportsTheReplacedSide() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let suite = UUID().uuidString
+    let preferences = try #require(UserDefaults(suiteName: suite))
+    defer {
+        preferences.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: folder)
+    }
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [SignInServer.self]
+    var saved: Credentials?
+    let store = Store(session: nil, client: URLSession(configuration: config), directory: folder, preferences: preferences) { saved = $0 }
+    try await store.importLocal(Ledger(currencies: [Currency(currency: "BRL", main: true)]), backup: false)
+    try await store.login(email: "user@example.org", password: "password")
+    #expect(store.local && store.choosingImport && saved == nil)
+    let remote = try await store.exportBeforeReplacing(.local)
+    let local = try await store.exportBeforeReplacing(.account)
+    #expect(try Ledger.imported(remote).main == "USD")
+    #expect(try Ledger.imported(local).main == "BRL")
+    store.cancelImport()
+    #expect(store.local && !store.choosingImport && saved == nil)
+    try await store.login(email: "user@example.org", password: "password")
+    try await store.transfer(.merge)
+    #expect(!store.local && !store.needsSetup && saved?.onboarded == true)
+    #expect(store.ledger.main == "BRL")
+}
+
+@Test @MainActor func signupStartsSetup() async throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [SignInServer.self]
+    let store = Store(session: nil, client: URLSession(configuration: config), directory: folder)
+    try await store.login(email: "user@example.org", password: "password", name: "Joana")
+    #expect(store.signedIn && store.needsSetup)
 }
 
 @Test @MainActor func socialLoginAndFinishWithoutMonth() async throws {

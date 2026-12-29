@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct ExportFile: FileDocument {
+struct ExportFile: FileDocument {
     static let readableContentTypes = [UTType.json]
     var data: Data
 
@@ -106,7 +106,11 @@ struct Settings: View {
                 LabeledContent("Versão", value: (info?["CFBundleShortVersionString"] as? String ?? "") +
                                " (" + (info?["CFBundleVersion"] as? String ?? "") + ")")
             }
-            Button(store.local ? "Entrar com uma conta" : "Sair da conta", role: .destructive) { leaving = true }
+            if store.local {
+                NavigationLink("Usar com uma conta") { Login(registering: true) }
+            } else {
+                Button("Sair da conta", role: .destructive) { leaving = true }
+            }
         }
         .navigationTitle("Ajustes")
         .disabled(store.busy)
@@ -140,11 +144,8 @@ struct Settings: View {
                 Task { await store.run { try await store.purge() } }
             }.disabled(confirmation != "apagar")
         } message: { Text("As moedas serão mantidas. Digite apagar para confirmar. Esta ação é irreversível.") }
-        .confirmationDialog(store.local ? "Sair do modo local?" : "Sair da conta?", isPresented: $leaving, titleVisibility: .visible) {
-            if store.local {
-                Button("Exportar dados") { export() }
-                Button("Apagar dados locais e sair", role: .destructive) { Task { await store.run { try await store.leaveLocal() } } }
-            } else if unsynced {
+        .confirmationDialog("Sair da conta?", isPresented: $leaving, titleVisibility: .visible) {
+            if unsynced {
                 Button("Sincronizar agora") { Task { await store.refresh() } }
                 if !store.cache.conflicts.isEmpty { Button("Revisar alterações") { reviewing = true } }
                 Button("Descartar alterações e sair", role: .destructive) {
@@ -155,8 +156,7 @@ struct Settings: View {
                 Button("Sair", role: .destructive) { Task { await store.run { try await store.logout() } } }
             }
         } message: {
-            if store.local { Text("Seus dados serão apagados deste iPhone. Exporte uma cópia antes de sair.") }
-            else if unsynced { Text("Há alterações que ainda não foram sincronizadas.") }
+            if unsynced { Text("Há alterações que ainda não foram sincronizadas.") }
             else { Text("Usar sem conta salva uma cópia neste iPhone e substitui os dados locais anteriores.") }
         }
         .confirmationDialog("Incluir a cópia no backup do iCloud?", isPresented: $backup, titleVisibility: .visible) {

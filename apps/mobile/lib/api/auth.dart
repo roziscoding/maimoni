@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:http/http.dart' show HeadersWithSplitValues;
 
 import '../config.dart';
+import '../data/account_repository.dart';
 import '../state/local_mode.dart';
 import '../state/session.dart';
 import 'client.dart';
+import 'models.dart';
 import 'providers.dart';
 
 const _signInErrors = {
   'INVALID_EMAIL_OR_PASSWORD': 'E-mail ou senha incorretos.',
+  'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL': 'Já existe uma conta com esse e-mail. Entre com sua senha.',
+  'EMAIL_PASSWORD_SIGN_UP_DISABLED': 'O cadastro está desativado neste servidor.',
   'INVALID_EMAIL': 'E-mail inválido.',
 };
 
@@ -24,29 +28,75 @@ String signInError(Object error, {String fallback = _fallback}) {
   return _signInErrors[error.code] ?? fallback;
 }
 
-/// Finishes a sign in: the token normally arrived in `set-auth-token` and [Api] stored it; the body
-/// carries the user, and the token as a fallback.
-String? _started(Object? data) {
+enum ImportStrategy { merge, local, account }
+
+typedef ChooseImport = Future<ImportStrategy?> Function(Future<Json> Function() exportAccount);
+
+/// Keep the new session private until the server has accepted the local budget.
+Future<String?> _authenticate(String path, Map<String, dynamic> body, {Map<String, String>? headers, ChooseImport? choose}) async {
+  final result = await Api.instance.request('POST', path, body: body, headers: headers, storeToken: false);
+  final data = result.data;
+  final nested = data is Map ? data['session'] : null;
+  final token = result.response.headers['set-auth-token'] ?? (data is Map ? data['token'] : null) ?? (nested is Map ? nested['token'] : null);
+  if (token is! String || token.isEmpty) return _fallback;
+  final user = data is Map ? data['user'] : null;
+  final profile = user is Map ? SessionUser.fromJson(Map<String, dynamic>.from(user)) : null;
+  final local = LocalMode.instance;
   final session = Session.instance;
-  if (data is! Map) return session.signedIn ? null : _fallback;
-  if (!session.signedIn) {
-    final nested = data['session'];
-    final token = data['token'] ?? (nested is Map ? nested['token'] : null);
-    if (token is! String || token.isEmpty) return _fallback;
+  if (local.active) {
+    try {
+      final budget = await local.repository.export();
+      Future<Json> transfer([ImportStrategy? strategy]) async {
+        final response = await Api.instance.request('POST', '/data/import', body: budget, bearer: token,
+            query: strategy == null ? null : {'strategy': strategy.name});
+        return response.data as Json;
+      }
+
+      late final Json snapshot;
+      try {
+        snapshot = await transfer();
+      } on ApiException catch (err) {
+        if (err.status != 409 || choose == null) rethrow;
+        final strategy = await choose(() async => (await Api.instance.request('GET', '/data/export', bearer: token)).data as Json);
+        if (strategy == null) {
+          Api.instance.request('DELETE', '/sessions/current', bearer: token).ignore();
+          return null;
+        }
+        snapshot = await transfer(strategy);
+      }
+      if (user is! Map || snapshot['userId'] != user['id']) throw ApiException('Conta inválida.');
+      session.setToken(token);
+      await AccountRepository.instance.open(snapshot);
+      if (profile != null) session.setUser(SessionUser(name: profile.name, email: profile.email));
+      session.setOnboarded();
+      await local.leave();
+    } catch (_) {
+      // Moving the now-empty database out of backup can fail after the switch is complete.
+      if (!local.active) return null;
+      if (session.signedIn) {
+        AccountRepository.instance.detach();
+        signOut();
+      } else {
+        Api.instance.request('DELETE', '/sessions/current', bearer: token).ignore();
+      }
+      return 'Seus dados continuam neste aparelho. Entre na conta para tentar a transferência novamente.';
+    }
+  } else {
     session.setToken(token);
+    if (profile != null) session.setUser(profile);
   }
-  final user = data['user'];
-  if (user is Map) session.setUser(SessionUser.fromJson(Map<String, dynamic>.from(user)));
   return null;
 }
 
-/// Returns an error message in Portuguese, or `null` once signed in.
-Future<String?> signInEmail(String email, String password) async {
+Future<String?> signInEmail(String email, String password, {String? name, ChooseImport? choose}) async {
   try {
-    final result = await Api.instance.request('POST', '/auth/sign-in/email', body: {'email': email, 'password': password});
-    return _started(result.data);
+    return await _authenticate(name == null ? '/auth/sign-in/email' : '/auth/sign-up/email', {
+      'name': ?name,
+      'email': email,
+      'password': password,
+    }, choose: choose);
   } catch (error) {
-    return signInError(error);
+    return signInError(error, fallback: name == null ? _fallback : 'Não foi possível criar a conta.');
   }
 }
 
@@ -64,13 +114,12 @@ Future<List<String>> signInProviders() async {
 
 /// Signs in with an ID token the provider's SDK issued on this device.
 /// Returns an error message in Portuguese, or `null` once signed in.
-Future<String?> signInSocial(String provider, {required String token, String? nonce}) async {
+Future<String?> signInSocial(String provider, {required String token, String? nonce, ChooseImport? choose}) async {
   try {
-    final result = await Api.instance.request('POST', '/auth/sign-in/social', body: {
+    return await _authenticate('/auth/sign-in/social', {
       'provider': provider,
       'idToken': {'token': token, 'nonce': ?nonce},
-    });
-    return _started(result.data);
+    }, choose: choose);
   } catch (error) {
     // Sign up is off and no user has this email. Better Auth shares the code with other link failures.
     if (error is ApiException && error.code == 'OAUTH_LINK_ERROR' && error.message == 'signup disabled') {
@@ -84,7 +133,7 @@ const _passkeyFallback = 'Não foi possível entrar com a passkey.';
 
 /// Signs in with a passkey: the server issues a challenge, the device signs it, the server checks it.
 /// Returns an error message in Portuguese, or `null` when signed in or when the person gave up.
-Future<String?> signInPasskey() async {
+Future<String?> signInPasskey({ChooseImport? choose}) async {
   try {
     final options = await Api.instance.request('GET', '/auth/passkey/generate-authenticate-options');
     if (options.data is! Map) return _passkeyFallback;
@@ -92,14 +141,13 @@ Future<String?> signInPasskey() async {
     final cookie = (options.response.headersSplitValues['set-cookie'] ?? const []).map((value) => value.split(';').first.trim()).join('; ');
     final assertion = await passkeyAssertion(Map<String, dynamic>.from(options.data as Map));
     if (assertion == null) return null;
-    final result = await Api.instance.request(
-      'POST',
+    return await _authenticate(
       '/auth/passkey/verify-authentication',
-      body: {'response': assertion},
+      {'response': assertion},
+      choose: choose,
       // Better Auth refuses a request that has a cookie and no Origin; the server's own origin is trusted.
       headers: {'cookie': cookie, 'origin': Uri.parse(serverUrl).origin},
     );
-    return _started(result.data);
   } catch (error) {
     if (error is ApiException && error.code == 'PASSKEY_NOT_FOUND') return 'Essa passkey não pertence a uma conta do maimoni.';
     return passkeyError(error) ?? signInError(error, fallback: _passkeyFallback);

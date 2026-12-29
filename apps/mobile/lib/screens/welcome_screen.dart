@@ -94,6 +94,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     style: ActionStyle.outline,
                     onPressed: _starting ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LoginScreen())),
                   ),
+                  TextButton(
+                    onPressed: _starting ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LoginScreen(registering: true))),
+                    child: const Text('Criar conta'),
+                  ),
                   hint('Com uma conta, seus dados ficam guardados no servidor e você também pode usar o maimoni no navegador.'),
                 ],
               ),

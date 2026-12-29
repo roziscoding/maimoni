@@ -309,30 +309,6 @@ class _LocalAccount extends StatelessWidget {
     if (navigator.mounted) openTabWith(navigator, AppTab.today);
   }
 
-  /// Signing in leaves the local mode, and the data on the device goes with it.
-  Future<void> _signIn(BuildContext context) async {
-    final choice = await showSheet<String>(
-      context,
-      title: 'Entrar numa conta?',
-      description: 'Os dados deste aparelho não vão para a conta. Ao entrar, eles são apagados daqui e não dá para recuperar. '
-          'Para guardar uma cópia, exporte antes.',
-      body: (context) => _choices(context, [
-        (label: 'Exportar dados', value: 'export', danger: false),
-        (label: 'Apagar dados e entrar', value: 'sign-in', danger: true),
-      ]),
-    );
-    if (choice == 'export') return _export(LocalMode.instance.repository.export);
-    if (choice != 'sign-in') return;
-    // The listener in MaimoniApp swaps the stack for the welcome screen; the sign in opens above it.
-    try {
-      await LocalMode.instance.leave();
-    } catch (err) {
-      toast('Não foi possível sair do modo sem conta', description: errorMessage(err), tone: ToastTone.error);
-      return;
-    }
-    navigatorKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => const LoginScreen()));
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -374,8 +350,9 @@ class _LocalAccount extends StatelessWidget {
         const RowDivider(indent: 56),
         ListTile(
           leading: Icon(LucideIcons.logIn, size: 20, color: palette.muted),
-          title: const Text('Entrar numa conta'),
-          onTap: () => _signIn(context),
+          title: const Text('Usar com uma conta'),
+          subtitle: const Text('Crie uma conta ou entre para sincronizar os dados deste aparelho.'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LoginScreen(registering: true))),
         ),
       ],
     );
