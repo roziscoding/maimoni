@@ -1,11 +1,11 @@
-name: Mobile release
+name: Android release
 
 # Promotes the mobile app one step and publishes it. Run it on main.
 #
 # Promotion: beta moves to main's commit, or stable moves to beta's. Both only fast-forward, so
 # stable never gets code that wasn't released as a beta first.
 #
-# The Flutter APK is attached to the mobile-v release after a successful build.
+# The Android APK is attached to the mobile-v release after a successful build.
 # Native iOS releases have their own channels, tags and TestFlight workflow.
 
 on:
@@ -91,7 +91,7 @@ jobs:
         run: |
           # semantic-release releases from the branch in GITHUB_REF, which is main for this run.
           export GITHUB_REF="refs/heads/$CHANNEL"
-          mise run mobile:semantic-release -- --dry-run
+          mise run android:semantic-release -- --dry-run
 
   android:
     name: Android
@@ -104,14 +104,14 @@ jobs:
           ref: ${{ needs.promote.outputs.sha }}
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
-          install_args: flutter java android-sdk
+          install_args: java android-sdk
       # Gradle's downloads (Android Gradle plugin, Kotlin, plugin dependencies) and wrapper.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('apps/mobile/android/**/*.gradle.kts', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle.kts', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/gradle.properties') }}
           restore-keys: gradle-${{ runner.os }}-
       - id: secrets
         uses: 1password/load-secrets-action@eb2efd0703da22a93c467f2d1ffbb6826c11e19c # v4.1.1
@@ -130,13 +130,13 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           CODE: ${{ needs.plan.outputs.code }}
-        run: mise run mobile:build:android -- "--build-name=$VERSION" "--build-number=$CODE"
+        run: mise run android:release -- "-PversionName=$VERSION" "-PversionCode=$CODE"
       - name: Name the APK
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           mkdir -p dist
-          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk "dist/maimoni-$VERSION.apk"
+          cp apps/android/app/build/outputs/apk/release/app-release.apk "dist/maimoni-$VERSION.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
@@ -161,11 +161,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android
-          path: apps/mobile/dist
+          path: apps/android/dist
       - name: Tag and publish the GitHub release
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           # Same as in the Version job: the release branch is the promoted one, not main.
           export GITHUB_REF="refs/heads/$CHANNEL"
-          mise run mobile:semantic-release
+          mise run android:semantic-release

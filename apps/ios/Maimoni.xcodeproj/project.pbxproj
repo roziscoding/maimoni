@@ -6,7 +6,7 @@
  objects = {
  DA2A77B984D831D8459ADA30 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/google/GoogleSignIn-iOS"; requirement = {kind = exactVersion; version = 10.1.0; }; };
  DA2A77B984D831D8459ADA31 = {isa = XCSwiftPackageProductDependency; package = DA2A77B984D831D8459ADA30; productName = GoogleSignIn; };
- DA2A77B984D831D8459ADA32 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../mobile/assets/sign-in/3.0x/google-g.png"; sourceTree = "<group>"; };
+ DA2A77B984D831D8459ADA32 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/google-g.png"; sourceTree = "<group>"; };
  DA2A77B984D831D8459ADA33 = {isa = PBXBuildFile; productRef = DA2A77B984D831D8459ADA31; };
  DA2A77B984D831D8459ADA34 = {isa = PBXBuildFile; fileRef = DA2A77B984D831D8459ADA32; };
  DA2A77B984D831D8459ADA01 = {isa = PBXProject; buildConfigurationList = DA2A77B984D831D8459ADA02; compatibilityVersion = "Xcode 16.0"; developmentRegion = "pt-BR"; knownRegions = ("pt-BR", Base); packageReferences = (DA2A77B984D831D8459ADA30); mainGroup = DA2A77B984D831D8459ADA03; productRefGroup = DA2A77B984D831D8459ADA04; targets = (DA2A77B984D831D8459ADA05); };
@@ -15,7 +15,7 @@
  DA2A77B984D831D8459ADA04 = {isa = PBXGroup; children = (DA2A77B984D831D8459ADA08); name = Products; sourceTree = "<group>"; };
  DA2A77B984D831D8459ADA05 = {isa = PBXNativeTarget; buildConfigurationList = DA2A77B984D831D8459ADA09; buildPhases = (DA2A77B984D831D8459ADA13, DA2A77B984D831D8459ADA14, DA2A77B984D831D8459ADA15); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (DA2A77B984D831D8459ADA06); name = Maimoni; packageProductDependencies = (DA2A77B984D831D8459ADA31); productName = Maimoni; productReference = DA2A77B984D831D8459ADA08; productType = "com.apple.product-type.application"; };
  DA2A77B984D831D8459ADA06 = {isa = PBXFileSystemSynchronizedRootGroup; path = Maimoni; sourceTree = "<group>"; };
- DA2A77B984D831D8459ADA07 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "../mobile/ios/Runner/Assets.xcassets"; sourceTree = "<group>"; };
+ DA2A77B984D831D8459ADA07 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Resources/Assets.xcassets"; sourceTree = "<group>"; };
  DA2A77B984D831D8459ADA08 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Maimoni.app; sourceTree = BUILT_PRODUCTS_DIR; };
  DA2A77B984D831D8459ADA09 = {isa = XCConfigurationList; buildConfigurations = (DA2A77B984D831D8459ADA21, DA2A77B984D831D8459ADA22); defaultConfigurationName = Release; };
  DA2A77B984D831D8459ADA10 = {isa = PBXBuildFile; fileRef = DA2A77B984D831D8459ADA07; };
@@ -37,7 +37,7 @@
   MARKETING_VERSION = 1.0;
   PRODUCT_BUNDLE_IDENTIFIER = ninja.roz.maimoni;
   INFOPLIST_FILE = Info.plist;
-  CODE_SIGN_ENTITLEMENTS = "../mobile/ios/Runner/Runner.entitlements";
+  CODE_SIGN_ENTITLEMENTS = "Resources/Maimoni.entitlements";
   PRODUCT_NAME = "$(TARGET_NAME)";
   SWIFT_VERSION = 6.0;
   TARGETED_DEVICE_FAMILY = 1;
@@ -55,7 +55,7 @@
   MARKETING_VERSION = 1.0;
   PRODUCT_BUNDLE_IDENTIFIER = ninja.roz.maimoni;
   INFOPLIST_FILE = Info.plist;
-  CODE_SIGN_ENTITLEMENTS = "../mobile/ios/Runner/Runner.entitlements";
+  CODE_SIGN_ENTITLEMENTS = "Resources/Maimoni.entitlements";
   PRODUCT_NAME = "$(TARGET_NAME)";
   SWIFT_VERSION = 6.0;
   TARGETED_DEVICE_FAMILY = 1;

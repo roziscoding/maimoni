@@ -1,5 +1,5 @@
 name: Android release signing
-description: Writes apps/mobile/android/key.properties so release builds are signed with the app's release key.
+description: Writes apps/android/key.properties so release builds are signed with the app's release key.
 
 inputs:
   keystore:
@@ -14,12 +14,12 @@ runs:
   steps:
     - name: Write key.properties
       shell: bash
-      working-directory: apps/mobile/android
+      working-directory: apps/android
       env:
         KEYSTORE: ${{ inputs.keystore }}
         PASSWORD: ${{ inputs.password }}
       run: |
-        # Without it the build falls back to the debug key, and installed apps would refuse the update.
+        # Only signed APKs can update existing installations.
         if [[ -z $KEYSTORE || -z $PASSWORD ]]; then
           echo "::error::The ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD secrets are required"
           exit 1
