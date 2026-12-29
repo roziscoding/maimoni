@@ -25,6 +25,14 @@ struct MaimoniApp: App {
                 .tint(.accent)
                 .onOpenURL { url in _ = GIDSignIn.sharedInstance.handle(url) }
                 .task {
+                    #if DEBUG && targetEnvironment(simulator)
+                    if Store.preview,
+                       let encoded = ProcessInfo.processInfo.environment["MAIMONI_PREVIEW"],
+                       let data = Data(base64Encoded: encoded) {
+                        await store.run { try await store.importLocal(Ledger.imported(data), backup: false) }
+                        return
+                    }
+                    #endif
                     if store.signedIn { await store.run { try await store.load() } }
                 }
                 .task(id: phase) {
@@ -53,7 +61,10 @@ struct Root: View {
 
     var body: some View {
         Group {
-            if !store.signedIn {
+            if Store.preview && !store.signedIn {
+                if store.busy { ProgressView() }
+                else { Text("Abra a prévia com mise run ios:preview.") }
+            } else if !store.signedIn {
                 Welcome()
             } else if !store.loaded {
                 if store.busy { ProgressView("Carregando…") }

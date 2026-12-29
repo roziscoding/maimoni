@@ -61,6 +61,7 @@ internal class Store(app: Application) : AndroidViewModel(app) {
     var error by mutableStateOf<String?>(null)
     var promptBackup by mutableStateOf(false)
     val session get() = identity.session
+    val preview = BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.endsWith(".preview")
     val local get() = identity.local
     val budget get() = state.budget
     val pending get() = state.pending.isNotEmpty() || state.conflicts.isNotEmpty()
@@ -86,6 +87,13 @@ internal class Store(app: Application) : AndroidViewModel(app) {
     }
 
     fun load() = job {
+        if (preview) {
+            val app = getApplication<Application>()
+            val data = app.assets.open("preview.json").bufferedReader().use { it.readText() }
+            openLocal(importBudget(JSONObject(data)))
+            ready = true
+            return@job
+        }
         val saved = withContext(disk) {
             val identity = storage.readIdentity()
             if (identity.local || identity.session != null) identity else storage.restoreFlutterAccount() ?: identity

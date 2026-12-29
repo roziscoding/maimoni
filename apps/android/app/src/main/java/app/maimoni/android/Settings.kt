@@ -123,8 +123,10 @@ internal fun Settings(
         Heading("Ajustes", onBack = onBack)
         Column(Modifier.widthIn(max = 620.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             if (account == null) {
-                Option(Icons.Rounded.Person, "Usar com uma conta", "Entre ou crie uma conta para sincronizar este orçamento.") {
-                    store.moving = true
+                if (!store.preview) {
+                    Option(Icons.Rounded.Person, "Usar com uma conta", "Entre ou crie uma conta para sincronizar este orçamento.") {
+                        store.moving = true
+                    }
                 }
                 ListItem(
                     leadingContent = { Icon(Icons.Rounded.Backup, null) },
